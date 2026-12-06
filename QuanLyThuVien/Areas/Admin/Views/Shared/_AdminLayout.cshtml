@@ -1,0 +1,143 @@
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+    bool isTaxonomyPage = currentController == "Books" && currentAction == "Taxonomy";
+    bool isBooksPage = currentController == "Books" && !isTaxonomyPage;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Quản trị Thư viện</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header>
+        <nav class="navbar navbar-expand-lg lib-navbar px-3">
+            <a class="lib-brand" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">
+                <span class="lib-brand-mark">QT</span>
+                <span>Quản Trị Thư Viện</span>
+            </a>
+            <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#adminNavbar" aria-label="Điều hướng">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="adminNavbar">
+                <!-- Điều hướng nghiệp vụ hiển thị trên thiết bị di động khi sidebar bị ẩn -->
+                <div class="d-md-none border-top pt-2 mt-2 w-100">
+                    <div class="small text-muted text-uppercase fw-semibold px-2 mb-2" style="font-size: 0.7rem; letter-spacing: 0.05em;">
+                        Nghiệp vụ
+                    </div>
+                    <div class="nav flex-column mb-2">
+                        <a class="admin-nav-item @(currentController == "Dashboard" ? "active" : "")" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">
+                            <span>Tổng quan</span>
+                        </a>
+                        <a class="admin-nav-item @(isBooksPage ? "active" : "")" asp-area="Admin" asp-controller="Books" asp-action="Index">
+                            <span>Biên mục &amp; Sách</span>
+                        </a>
+                        <a class="admin-nav-item @(isTaxonomyPage ? "active" : "")" asp-area="Admin" asp-controller="Books" asp-action="Taxonomy">
+                            <span>Thể loại &amp; Tác giả</span>
+                        </a>
+                        <a class="admin-nav-item @(currentController == "BookRequests" ? "active" : "")" asp-area="Admin" asp-controller="BookRequests" asp-action="Index">
+                            <span>Đề xuất sách</span>
+                        </a>
+                        <a class="admin-nav-item @(currentController == "Users" ? "active" : "")" asp-area="Admin" asp-controller="Users" asp-action="Index">
+                            <span>Người dùng</span>
+                        </a>
+                    </div>
+                    <div class="small text-muted text-uppercase fw-semibold px-2 mt-2 mb-2" style="font-size: 0.7rem; letter-spacing: 0.05em;">
+                        Hạ tầng AI
+                    </div>
+                    <div class="nav flex-column mb-3">
+                        <a class="admin-nav-item @(currentController == "Chatbot" ? "active" : "")" asp-area="Admin" asp-controller="Chatbot" asp-action="Index">
+                            <span>Vận hành Chatbot & Vector</span>
+                        </a>
+                    </div>
+                </div>
+
+                <ul class="navbar-nav ms-auto align-items-lg-center gap-2">
+                    <li class="nav-item">
+                        <a class="nav-link text-muted small" asp-area="" asp-controller="Home" asp-action="Index" target="_blank">
+                            Xem trang công khai &nearr;
+                        </a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle text-dark fw-medium px-2" href="#" id="adminUserDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            @User.Identity?.Name
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm border mt-2">
+                            <li><a class="dropdown-item py-2" asp-area="" asp-controller="Account" asp-action="Profile">Hồ sơ cá nhân</a></li>
+                            <li><hr class="dropdown-divider my-1"></li>
+                            <li>
+                                <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="dropdown-item py-2 text-danger">Đăng xuất</button>
+                                </form>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </nav>
+    </header>
+
+    <div class="container-fluid">
+        <div class="row">
+            <nav class="col-md-3 col-lg-2 admin-sidebar collapse d-md-flex flex-column">
+                <div class="small text-muted text-uppercase fw-semibold px-3 mb-2" style="font-size: 0.7rem; letter-spacing: 0.05em;">
+                    Nghiệp vụ
+                </div>
+                <div class="nav flex-column mb-auto">
+                    <a class="admin-nav-item @(currentController == "Dashboard" ? "active" : "")" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">
+                        <span>Tổng quan</span>
+                    </a>
+                    <a class="admin-nav-item @(isBooksPage ? "active" : "")" asp-area="Admin" asp-controller="Books" asp-action="Index">
+                        <span>Biên mục &amp; Sách</span>
+                    </a>
+                    <a class="admin-nav-item @(isTaxonomyPage ? "active" : "")" asp-area="Admin" asp-controller="Books" asp-action="Taxonomy">
+                        <span>Thể loại &amp; Tác giả</span>
+                    </a>
+                    <a class="admin-nav-item @(currentController == "BookRequests" ? "active" : "")" asp-area="Admin" asp-controller="BookRequests" asp-action="Index">
+                        <span>Đề xuất sách</span>
+                    </a>
+                    <a class="admin-nav-item @(currentController == "Users" ? "active" : "")" asp-area="Admin" asp-controller="Users" asp-action="Index">
+                        <span>Người dùng</span>
+                    </a>
+
+                    <div class="small text-muted text-uppercase fw-semibold px-3 mt-3 mb-2" style="font-size: 0.7rem; letter-spacing: 0.05em;">
+                        Hạ tầng AI
+                    </div>
+                    <a class="admin-nav-item @(currentController == "Chatbot" ? "active" : "")" asp-area="Admin" asp-controller="Chatbot" asp-action="Index">
+                        <span>Vận hành Chatbot & Vector</span>
+                    </a>
+                </div>
+            </nav>
+
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
+                @if (TempData["SuccessMessage"] != null)
+                {
+                    <div class="alert alert-success alert-dismissible fade show shadow-xs border-0" role="alert">
+                        @TempData["SuccessMessage"]
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                    </div>
+                }
+                @if (TempData["ErrorMessage"] != null)
+                {
+                    <div class="alert alert-danger alert-dismissible fade show shadow-xs border-0" role="alert">
+                        @TempData["ErrorMessage"]
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                    </div>
+                }
+
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

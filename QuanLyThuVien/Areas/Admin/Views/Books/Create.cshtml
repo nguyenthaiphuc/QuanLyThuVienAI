@@ -1,0 +1,50 @@
+@model QuanLyThuVien.Models.ViewModels.AdminBookFormViewModel
+@{
+    ViewData["Title"] = "Thêm sách mới";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+                    <h3 class="fw-bold text-dark mb-0">Biên mục tài liệu mới</h3>
+                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm text-nowrap flex-shrink-0">Quay lại danh sách</a>
+                </div>
+
+                <form asp-action="Create" method="post" enctype="multipart/form-data">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    <partial name="_BookFormFields" model="Model" />
+
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-4">
+                        <a asp-action="Index" class="btn btn-outline-secondary">Hủy bỏ</a>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button type="submit" name="PublishNow" value="false" class="btn btn-outline-primary px-4">Lưu Nháp (DRAFT)</button>
+                            <button type="submit" name="PublishNow" value="true" class="btn btn-primary px-4">Lưu &amp; Công bố ngay</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/admin-cataloging.js" asp-append-version="true"></script>
+    <script>
+        LibraryCataloging.initCatalogingWorkspace({
+            categories: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AvailableCategories.Select(c => new { id = c.Id, name = c.Name }))),
+            selectedCategoryIds: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SelectedCategoryIds)),
+            authors: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AvailableAuthors.Select(a => new { id = a.Id, name = a.Name }))),
+            selectedAuthorIds: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SelectedAuthorIds)),
+            bindFileGuards: true,
+            urls: {
+                saveCategory: '@Url.Action("SaveCategory", "Books", new { area = "Admin" })',
+                saveAuthor: '@Url.Action("SaveAuthor", "Books", new { area = "Admin" })'
+            }
+        });
+    </script>
+}

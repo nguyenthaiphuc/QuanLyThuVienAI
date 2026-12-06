@@ -1,0 +1,297 @@
+@model QuanLyThuVien.Models.ViewModels.BookDetailsViewModel
+@{
+    ViewData["Title"] = Model.Book.Title;
+}
+
+<div class="py-2">
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb small flex-nowrap">
+            <li class="breadcrumb-item flex-shrink-0"><a asp-controller="Home" asp-action="Index" class="text-decoration-none">Trang chủ</a></li>
+            <li class="breadcrumb-item flex-shrink-0"><a asp-action="Index" class="text-decoration-none">Kho sách</a></li>
+            <li class="breadcrumb-item active text-truncate min-w-0" aria-current="page" title="@Model.Book.Title">@Model.Book.Title</li>
+        </ol>
+    </nav>
+
+    <div class="row g-4">
+        <div class="col-md-4 col-lg-3 text-center">
+            <div class="details-cover-frame mb-3">
+                @if (!string.IsNullOrEmpty(Model.Book.CoverPath))
+                {
+                    <img src="@Model.Book.CoverPath" class="details-cover-img" alt="@Model.Book.Title" />
+                }
+                else
+                {
+                    <div class="book-cover-placeholder book-cover-placeholder-details">
+                        <span class="book-cover-placeholder-eyebrow">TÀI LIỆU PDF</span>
+                        <span class="book-cover-placeholder-title">@Model.Book.Title</span>
+                    </div>
+                }
+            </div>
+
+            @if (User.Identity?.IsAuthenticated == true && Model.Book.Status == QuanLyThuVien.Models.BookStatus.Published)
+            {
+                <form asp-controller="Favorites" asp-action="Toggle" method="post" class="w-100">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="bookId" value="@Model.Book.Id" />
+                    <button type="submit" class="btn @(Model.IsFavorite ? "btn-outline-danger" : "btn-outline-primary") w-100 mb-2">
+                        @(Model.IsFavorite ? "Đã lưu (Bỏ lưu)" : "Lưu vào yêu thích")
+                    </button>
+                </form>
+            }
+        </div>
+
+        <div class="col-md-8 col-lg-9 d-flex flex-column">
+            <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+                @if (Model.Book.BookCategories.Any())
+                {
+                    @foreach (var bc in Model.Book.BookCategories)
+                    {
+                        <a asp-action="Index" asp-route-categoryIds="@bc.CategoryId" class="book-cat-pill text-decoration-none" title="Xem sách cùng thể loại">
+                            @bc.Category.Name
+                        </a>
+                    }
+                }
+                else
+                {
+                    <span class="book-cat-pill">Chung</span>
+                }
+
+                @if (Model.Book.ReviewCount > 0)
+                {
+                    <span class="book-rating-pill">
+                        <svg width="13" height="13" fill="#d97706" viewBox="0 0 16 16" aria-hidden="true">
+                            <path d="M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z"/>
+                        </svg>
+                        <span>@Model.Book.AverageRating.ToString("0.0") / 5</span>
+                        <span class="text-muted fw-normal">(@Model.Book.ReviewCount lượt đánh giá)</span>
+                    </span>
+                }
+                else
+                {
+                    <span class="small text-muted">Chưa có đánh giá</span>
+                }
+            </div>
+
+            <h2 class="fw-bold mb-2">@Model.Book.Title</h2>
+
+            <p class="text-muted mb-3">
+                Tác giả:
+                <strong class="text-dark">
+                    @if (Model.Book.BookAuthors.Any())
+                    {
+                        var authorList = Model.Book.BookAuthors.ToList();
+                        for (int i = 0; i < authorList.Count; i++)
+                        {
+                            var ba = authorList[i];
+                            <a asp-action="Index" asp-route-authorIds="@ba.AuthorId" class="text-dark text-decoration-none hover-underline">@ba.Author.Name</a>@(i < authorList.Count - 1 ? ", " : "")
+                        }
+                    }
+                    else
+                    {
+                        <span>Chưa cập nhật</span>
+                    }
+                </strong>
+            </p>
+
+            <div class="border-top border-bottom py-3 mb-4">
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    var isPublished = Model.Book.Status == QuanLyThuVien.Models.BookStatus.Published;
+                    var canDownload = isPublished && Model.Book.AllowDownload;
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        @if (Model.LastReadPage.HasValue && Model.LastReadPage > 1)
+                        {
+                            <a asp-action="Read" asp-route-id="@Model.Book.Id" class="btn btn-primary px-4">
+                                Đọc tiếp trang @Model.LastReadPage
+                            </a>
+                            <a asp-action="Read" asp-route-id="@Model.Book.Id" asp-route-page="1" class="btn btn-outline-primary">
+                                Đọc từ đầu
+                            </a>
+                        }
+                        else
+                        {
+                            <a asp-action="Read" asp-route-id="@Model.Book.Id" class="btn btn-primary px-4">
+                                Đọc trực tuyến
+                            </a>
+                        }
+
+                        @if (canDownload)
+                        {
+                            <form asp-action="RequestDownload" asp-route-id="@Model.Book.Id" method="post" class="d-inline m-0">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-outline-secondary">
+                                    Tải file PDF
+                                </button>
+                            </form>
+                        }
+                        else
+                        {
+                            @if (!isPublished)
+                            {
+                                <span class="lib-badge badge-draft">Chế độ xem trước (@Model.Book.Status)</span>
+                            }
+                            @if (!Model.Book.AllowDownload)
+                            {
+                                <span class="small text-muted ms-1 d-inline-flex align-items-center gap-1">
+                                    <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                                        <path d="M8 1a2 2 0 0 1 2 2v4H6V3a2 2 0 0 1 2-2zm3 6V3a3 3 0 0 0-6 0v4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/>
+                                    </svg>
+                                    Chỉ hỗ trợ đọc trực tuyến (không cho tải về)
+                                </span>
+                            }
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="card border p-3 bg-light d-flex flex-row justify-content-between align-items-center flex-wrap gap-3">
+                        <div>
+                            <strong>Đăng nhập để đọc tài liệu</strong>
+                            <div class="text-muted small">Tài khoản thành viên được quyền đọc toàn văn trực tuyến và tải về miễn phí.</div>
+                        </div>
+                        <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Url.Action("Details", "Books", new { id = Model.Book.Id })" class="btn btn-primary btn-sm px-3">
+                            Đăng nhập ngay
+                        </a>
+                    </div>
+                }
+            </div>
+
+            <div class="card bg-white border p-3 mb-4 shadow-xs">
+                <div class="row g-2 text-secondary small">
+                    <div class="col-sm-6"><strong>Nhà xuất bản:</strong> @(Model.Book.Publisher ?? "Chưa rõ")</div>
+                    <div class="col-sm-6"><strong>Năm xuất bản:</strong> @(Model.Book.PublicationYear?.ToString() ?? "Chưa rõ")</div>
+                    <div class="col-sm-6"><strong>Ngôn ngữ:</strong> @(Model.Book.Language ?? "Tiếng Việt")</div>
+                    <div class="col-sm-6"><strong>Dung lượng:</strong> @((Model.Book.PdfSize / 1024.0 / 1024.0).ToString("0.##")) MB</div>
+                    @if (!string.IsNullOrEmpty(Model.Book.ISBN))
+                    {
+                        <div class="col-sm-6"><strong>Mã ISBN:</strong> @Model.Book.ISBN</div>
+                    }
+                </div>
+            </div>
+
+            <div class="mb-2">
+                <h6 class="fw-bold text-dark text-uppercase small mb-2" style="letter-spacing: 0.04em;">Mô tả nội dung</h6>
+                <p class="text-secondary mb-0" style="white-space: pre-line; line-height: 1.6;">@(string.IsNullOrWhiteSpace(Model.Book.Description) ? "Chưa có mô tả tóm tắt cho tài liệu này." : Model.Book.Description.Trim())</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- KHU VỰC ĐÁNH GIÁ & BÌNH LUẬN -->
+    @if (Model.Book.Status == QuanLyThuVien.Models.BookStatus.Published)
+    {
+    <div class="row mt-5">
+        <div class="col-12">
+            <div class="card border shadow-xs rounded-3 p-3 p-md-4 bg-white">
+                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4 flex-wrap gap-2">
+                    <div>
+                        <h5 class="fw-bold mb-1">Đánh giá &amp; Nhận xét của bạn đọc</h5>
+                        <div class="text-muted small">Ý kiến đóng góp giúp nâng cao chất lượng kho tài liệu.</div>
+                    </div>
+                    @if (Model.Book.ReviewCount > 0)
+                    {
+                        <div class="text-end">
+                            <span class="fs-4 fw-bold text-dark">@Model.Book.AverageRating.ToString("0.0")</span>
+                            <span class="text-muted small">/ 5</span>
+                            <div class="small text-muted">(@Model.Book.ReviewCount lượt)</div>
+                        </div>
+                    }
+                </div>
+
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <div class="bg-light rounded p-3 mb-4 border">
+                        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                            <span class="fw-semibold small text-uppercase" style="letter-spacing: 0.04em;">
+                                @(Model.UserReview != null ? "Chỉnh sửa đánh giá của bạn" : "Gửi đánh giá của bạn")
+                            </span>
+                            @if (Model.UserReview != null)
+                            {
+                                <form asp-controller="Books" asp-action="DeleteReview" asp-route-reviewId="@Model.UserReview.Id" method="post" class="d-inline" onsubmit="return confirm('Bạn có chắc muốn xóa đánh giá của mình?');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="reviewId" value="@Model.UserReview.Id" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Xóa đánh giá</button>
+                                </form>
+                            }
+                        </div>
+                        <form asp-controller="Books" asp-action="AddOrUpdateReview" asp-route-id="@Model.Book.Id" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="bookId" value="@Model.Book.Id" />
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Điểm đánh giá:</label>
+                                <div class="d-flex gap-3 align-items-center flex-wrap">
+                                    @for (int i = 5; i >= 1; i--)
+                                    {
+                                        var isChecked = (Model.UserReview != null && Model.UserReview.Rating == i) || (Model.UserReview == null && i == 5);
+                                        <div class="form-check form-check-inline mb-0">
+                                            <input class="form-check-input" type="radio" name="rating" id="rating_@i" value="@i" @(isChecked ? "checked" : "")>
+                                            <label class="form-check-label fw-semibold small" for="rating_@i">
+                                                @i sao
+                                            </label>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <textarea name="comment" class="form-control" rows="3" maxlength="2000" placeholder="Viết cảm nhận của bạn về nội dung tài liệu (tùy chọn)...">@(Model.UserReview?.Comment)</textarea>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary btn-sm px-4">
+                                @(Model.UserReview != null ? "Lưu thay đổi" : "Gửi đánh giá")
+                            </button>
+                        </form>
+                    </div>
+                }
+                else
+                {
+                    <div class="alert alert-light border d-flex justify-content-between align-items-center mb-4 p-3 rounded flex-wrap gap-2">
+                        <span class="small text-muted">Đăng nhập tài khoản để gửi nhận xét và chấm điểm cho tài liệu này.</span>
+                        <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Url.Action("Details", "Books", new { id = Model.Book.Id })" class="btn btn-outline-primary btn-sm">
+                            Đăng nhập
+                        </a>
+                    </div>
+                }
+
+                <!-- Danh sách nhận xét -->
+                <div class="review-list">
+                    @if (Model.Reviews.Count == 0)
+                    {
+                        <div class="empty-state py-4">
+                            <div class="empty-state-title fs-6">Chưa có nhận xét nào</div>
+                            <div class="empty-state-desc small">Hãy là người đầu tiên chia sẻ cảm nhận về tài liệu này.</div>
+                        </div>
+                    }
+                    else
+                    {
+                        @foreach (var review in Model.Reviews)
+                        {
+                            <div class="border-bottom py-3">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <strong class="text-dark">@(review.User?.FullName ?? review.User?.UserName ?? "Bạn đọc")</strong>
+                                        <div class="small my-1">
+                                            <span class="fw-semibold text-primary">@review.Rating/5 sao</span>
+                                            <span class="text-muted ms-2" style="font-size: 0.8rem;">
+                                                @review.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                                @if (review.UpdatedAt != null)
+                                                {
+                                                    <em>(Đã sửa)</em>
+                                                }
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(review.Comment))
+                                {
+                                    <p class="text-secondary mb-0 mt-2 small" style="white-space: pre-line;">@review.Comment.Trim()</p>
+                                }
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+    }
+</div>

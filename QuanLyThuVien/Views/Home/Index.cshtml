@@ -1,0 +1,92 @@
+@model QuanLyThuVien.Models.ViewModels.HomeIndexViewModel
+@using QuanLyThuVien.Models.ViewModels
+@{
+    ViewData["Title"] = "Trang chủ";
+}
+
+<!-- Hero Search Section -->
+<div class="search-hero">
+    <h1 class="search-hero-title">Thư Viện Điện Tử</h1>
+    <p class="search-hero-desc">
+        Kho tài liệu học tập, nghiên cứu và đọc trực tuyến định dạng PDF. Hỗ trợ tra cứu ngữ nghĩa AI và lưu tiến độ đọc thông minh.
+    </p>
+
+    <div class="search-box-wrap">
+        <form method="get" asp-controller="Books" asp-action="Index">
+            <div class="search-input-group">
+                <div class="search-input-main">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="text-secondary flex-shrink-0" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+
+                    <input type="text"
+                           name="search"
+                           maxlength="200"
+                           class="search-input-field"
+                           placeholder="Tìm tên sách, tác giả, thể loại..."
+                           autocomplete="off" />
+                </div>
+
+                <div class="search-input-actions">
+                    <button type="submit" class="btn btn-primary search-submit-btn">
+                        Tìm kiếm
+                    </button>
+
+                    <a asp-controller="Books" asp-action="Index" class="btn search-advanced-btn" title="Mở kho sách với bộ lọc nâng cao">
+                        <svg width="14" height="14" fill="currentColor" class="me-1" viewBox="0 0 16 16" aria-hidden="true">
+                            <path d="M6 10.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 0 1h-3a.5.5 0 0 1-.5-.5zm-2-3a.5.5 0 0 1 .5-.5h7a.5.5 0 0 1 0 1h-7a.5.5 0 0 1-.5-.5zm-2-3a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5z"/>
+                        </svg>
+                        Bộ lọc
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (Model.Categories.Any())
+{
+    <div class="mb-5">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold text-dark mb-0">Chủ đề &amp; Thể loại</h5>
+            <a asp-controller="Books" asp-action="Index" class="small text-decoration-none fw-medium">Duyệt kho sách &rarr;</a>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            @foreach (var cat in Model.Categories)
+            {
+                <a asp-controller="Books"
+                   asp-action="Index"
+                   asp-route-categoryIds="@cat.Id"
+                   class="home-category-chip">
+                    <span>@cat.Name</span>
+                    <span class="home-category-count">@cat.BookCount</span>
+                </a>
+            }
+        </div>
+    </div>
+}
+
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <h4 class="fw-bold text-dark mb-0">Tài liệu mới phát hành</h4>
+    <a asp-controller="Books" asp-action="Index" class="btn btn-outline-secondary btn-sm">Xem tất cả &rarr;</a>
+</div>
+
+@if (!Model.LatestBooks.Any())
+{
+    <div class="empty-state">
+        <div class="empty-state-title">Chưa có tài liệu nào được công bố</div>
+        <div class="empty-state-desc">Các đầu sách mới đang được ban quản trị kiểm duyệt bản quyền trước khi phát hành.</div>
+    </div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
+        @foreach (var book in Model.LatestBooks)
+        {
+            <div class="col">
+                <partial name="_BookCard" model="new BookCardViewModel { Book = book, Mode = BookCardMode.Catalog }" />
+            </div>
+        }
+    </div>
+}

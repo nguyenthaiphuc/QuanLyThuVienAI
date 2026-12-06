@@ -1,0 +1,113 @@
+@model QuanLyThuVien.Models.ViewModels.BookReaderViewModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>Đang đọc: @Model.Title - Thư viện điện tử</title>
+    <link rel="stylesheet" href="~/lib/pdfjs/web/pdf_viewer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/reader.css" asp-append-version="true" />
+</head>
+<body class="reader-page" data-allow-download="@(Model.AllowDownload ? "true" : "false")">
+    <div id="reader" class="reader" data-book-id="@Model.BookId" data-initial-page="@Model.InitialPage"
+         data-allow-download="@(Model.AllowDownload ? "true" : "false")"
+         data-stream-token="@Model.PdfStreamToken"
+         data-pdf-url="@Url.Action("StreamPdf", "Books", new { id = Model.BookId })"
+         data-save-url="@Url.Action("SaveProgress", "Books")">
+        @Html.AntiForgeryToken()
+        <header class="reader-header">
+            <div class="book-heading">
+                <a class="icon-button back-button" href="@Url.Action("Details", "Books", new { id = Model.BookId })" aria-label="Quay lại chi tiết sách" title="Quay lại">←</a>
+                <div class="book-title"><span class="eyebrow">THƯ VIỆN ĐIỆN TỬ</span><h1 title="@Model.Title">@Model.Title</h1></div>
+            </div>
+            <div class="header-actions">
+                <button id="reflowToggle" class="icon-button text-mode-button" type="button" title="Chế độ đọc văn bản (dễ đọc trên điện thoại)" aria-label="Bật chế độ đọc văn bản" aria-pressed="false" data-document-control disabled>Aa</button>
+                <button id="searchToggle" class="icon-button" type="button" title="Tìm trong sách (Ctrl+F)" aria-label="Tìm trong sách" aria-expanded="false" aria-controls="searchPanel" data-document-control disabled>⌕</button>
+                <button id="fullscreenToggle" class="icon-button" type="button" title="Toàn màn hình" aria-label="Bật toàn màn hình" aria-pressed="false">⛶</button>
+                <button id="readerChatToggle" class="icon-button mobile-chat-trigger" type="button" data-toggle-chat title="Vừa đọc vừa hỏi Trợ lý AI" aria-label="Mở hoặc đóng Trợ lý AI" aria-expanded="false" aria-controls="chat-panel">AI</button>
+                @if (Model.AllowDownload)
+                {
+                    <form method="post" asp-action="RequestDownload" asp-route-id="@Model.BookId" target="_blank" class="download-form">
+                        <button type="submit" class="download-button" style="cursor: pointer;" title="Tải PDF">
+                            <span aria-hidden="true">↓</span> <span>Tải PDF</span>
+                        </button>
+                    </form>
+                }
+            </div>
+        </header>
+        <form id="searchPanel" class="search-panel" role="search" hidden>
+            <label class="sr-only" for="searchInput">Tìm nội dung trong sách</label>
+            <input id="searchInput" type="search" placeholder="Tìm nội dung trong sách…" autocomplete="off" />
+            <span id="searchStatus" role="status" aria-live="polite"></span>
+            <button id="searchPrevious" class="icon-button" type="button" aria-label="Kết quả trước" title="Kết quả trước">↑</button>
+            <button class="icon-button" type="submit" aria-label="Kết quả tiếp theo" title="Kết quả tiếp theo">↓</button>
+            <button id="searchClose" class="icon-button" type="button" aria-label="Đóng tìm kiếm">×</button>
+        </form>
+        <main class="reader-workspace">
+            <aside id="pageSidebar" class="page-sidebar" aria-label="Danh sách trang" hidden>
+                <div class="sidebar-heading"><strong>Các trang sách</strong><button id="sidebarClose" class="icon-button" type="button" aria-label="Đóng danh sách trang">×</button></div>
+                <div id="thumbnailList" class="thumbnail-list"></div>
+            </aside>
+            <div class="document-area">
+                <div id="viewerContainer" tabindex="0" aria-label="Nội dung sách PDF" aria-busy="true"><div id="viewer" class="pdfViewer"></div></div>
+                <div id="reflowContainer" class="reflow-reader" tabindex="0" aria-label="Chế độ đọc văn bản" hidden>
+                    <div class="reflow-toolbar">
+                        <span id="reflowPageBadge" class="reflow-badge">Chế độ đọc chữ • Trang @Model.InitialPage</span>
+                        <div class="reflow-font-controls">
+                            <button id="reflowFontDown" type="button" class="text-button" aria-label="Giảm cỡ chữ">A−</button>
+                            <button id="reflowFontUp" type="button" class="text-button" aria-label="Tăng cỡ chữ">A+</button>
+                            <button id="reflowExitBtn" type="button" class="text-button">Xem bản PDF</button>
+                        </div>
+                    </div>
+                    <article id="reflowContent" class="reflow-content"></article>
+                </div>
+                <div id="loadingPanel" class="document-message" role="status"><span class="spinner" aria-hidden="true"></span><h2>Đang mở sách…</h2><p id="loadingStatus">Chuẩn bị những trang sách của bạn.</p></div>
+                <div id="errorPanel" class="document-message" role="alert" hidden>
+                    <h2>Chưa thể mở sách</h2>
+                    <p id="errorMessage">@(Model.AllowDownload ? "Vui lòng thử lại hoặc tải PDF để đọc." : "Vui lòng thử lại để tiếp tục đọc trực tuyến.")</p>
+                    <button id="retryButton" type="button" class="download-button">Thử lại</button>
+                    @if (Model.AllowDownload)
+                    {
+                        <form method="post" asp-action="RequestDownload" asp-route-id="@Model.BookId" class="download-form">
+                            <button type="submit" class="download-button" style="cursor: pointer;">Tải sách PDF</button>
+                        </form>
+                    }
+                </div>
+                <noscript>
+                    <p class="noscript-message">@(Model.AllowDownload ? "Vui lòng bật JavaScript để đọc trực tuyến hoặc quay lại trang chi tiết sách để tải PDF." : "Vui lòng bật JavaScript để đọc trực tuyến tài liệu này.")</p>
+                </noscript>
+            </div>
+        </main>
+        <footer class="reader-footer">
+            <div class="reading-progress"><div class="progress-track" role="progressbar" aria-label="Vị trí đọc" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progressFill"></span></div></div>
+            <div class="reader-toolbar">
+                <div class="toolbar-group toolbar-start">
+                    <button id="sidebarToggle" class="icon-button" type="button" title="Danh sách trang" aria-label="Mở danh sách trang" aria-expanded="false" aria-controls="pageSidebar" data-document-control disabled>☷</button>
+                    <button id="saveButton" class="text-button" type="button" title="Lưu lại trang đang đọc" data-document-control disabled>Lưu trang</button>
+                    <span id="saveStatus" class="save-status" role="status" aria-live="polite">Tự động lưu tiến độ</span>
+                </div>
+                <form id="pageForm" class="toolbar-group page-navigation">
+                    <button id="previousPage" class="icon-button" type="button" aria-label="Trang trước" title="Trang trước (←)" data-document-control disabled>‹</button>
+                    <label class="page-label" for="pageInput">Trang</label><input id="pageInput" type="number" min="1" value="@Model.InitialPage" aria-label="Số trang" data-document-control disabled /><span class="page-total">/ <span id="pageCount">—</span></span>
+                    <button id="nextPage" class="icon-button" type="button" aria-label="Trang tiếp theo" title="Trang tiếp theo (→)" data-document-control disabled>›</button>
+                </form>
+                <div class="toolbar-group zoom-controls">
+                    <button id="zoomOut" class="icon-button" type="button" aria-label="Thu nhỏ" data-document-control disabled>−</button>
+                    <label class="sr-only" for="zoomSelect">Độ phóng đại</label><select id="zoomSelect" data-document-control disabled><option value="page-width">Vừa chiều rộng</option><option value="page-fit">Vừa trang</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option><option id="customZoom" value="custom" hidden></option></select>
+                    <button id="zoomIn" class="icon-button" type="button" aria-label="Phóng to" data-document-control disabled>+</button>
+                </div>
+            </div>
+        </footer>
+    </div>
+    <script>
+        window.currentReadingBookId = @Model.BookId;
+        window.currentReadingPage = @Model.InitialPage;
+    </script>
+    <script type="module" src="~/js/reader.js" asp-append-version="true"></script>
+    @await Component.InvokeAsync("ChatbotWidget")
+</body>
+</html>

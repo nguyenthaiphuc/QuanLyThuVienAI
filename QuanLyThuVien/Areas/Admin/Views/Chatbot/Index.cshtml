@@ -1,0 +1,501 @@
+@model QuanLyThuVien.Models.ViewModels.ChatbotDashboardViewModel
+@{
+    ViewData["Title"] = "Vận hành Chatbot & Dữ liệu Vector AI";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold text-dark mb-1">Trung tâm Vận hành Chatbot & Dữ liệu Vector AI</h4>
+        <div class="text-muted small">Giám sát hạ tầng Qdrant/Gemini, điều phối hàng đợi vector và điều khiển công tắc vận hành khẩn cấp</div>
+    </div>
+    <div class="d-flex gap-2 flex-shrink-0">
+        <button type="button" id="btnTestAiConnections" class="btn btn-outline-primary btn-sm text-nowrap" title="Đo độ trễ kết nối thực tế tới Gemini, Qdrant Cloud và Ollama">
+            Kiểm tra kết nối thực tế
+        </button>
+        <button type="button" id="btnManualRefresh" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1 text-nowrap" title="Kiểm tra lại sức khỏe dịch vụ và làm mới tiến trình">
+            <svg id="refreshSpinner" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                <path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2z"/>
+                <path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466"/>
+            </svg>
+            <span id="refreshBtnText">Làm mới</span>
+        </button>
+    </div>
+</div>
+
+<div id="aiConnectionTestResults" class="d-none mb-3"></div>
+
+@if (TempData["InfoMessage"] != null)
+{
+    <div class="alert alert-info alert-dismissible fade show shadow-xs border-0" role="alert">
+        @TempData["InfoMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+
+<!-- KHỐI 1: BẢNG KIỂM TRA SỨC KHỎE HẠ TẦNG (HEALTH CHECKS) -->
+<div class="row g-3 mb-4">
+    <!-- Qdrant Vector Cloud -->
+    <div class="col-lg-3 col-md-6">
+        <div class="card h-100 border shadow-xs p-3 rounded-3 bg-white">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-1 mb-2">
+                <span class="fw-bold text-dark">Qdrant Vector Cloud</span>
+                <span id="qdrantStatusBadge" class="lib-badge @(Model.Qdrant.IsHealthy ? "badge-published" : "badge-failed")">
+                    @(Model.Qdrant.IsHealthy ? $"Online ({Model.Qdrant.LatencyMs} ms)" : "Gián đoạn")
+                </span>
+            </div>
+            <div class="small text-muted mb-2">Vector DB (@Model.Qdrant.CollectionName)</div>
+            <div class="bg-light p-2 rounded small">
+                <div class="d-flex justify-content-between">
+                    <span>Document Chunks:</span>
+                    <strong class="text-primary" id="qdrantChunksCount">@Model.Qdrant.ChunksCount.ToString("N0")</strong>
+                </div>
+                <div class="d-flex justify-content-between mt-1">
+                    <span>Books Metadata:</span>
+                    <strong class="text-secondary" id="qdrantBooksCount">@Model.Qdrant.BooksCount.ToString("N0")</strong>
+                </div>
+                <div class="d-flex justify-content-between mt-1">
+                    <span>Số chiều Vector:</span>
+                    <strong class="text-dark">@Model.Qdrant.VectorDimensions dims</strong>
+                </div>
+            </div>
+            <div id="qdrantErrorBox" class="text-danger small mt-2 @(string.IsNullOrWhiteSpace(Model.Qdrant.ErrorMessage) ? "d-none" : "")">
+                <span id="qdrantErrorText">@Model.Qdrant.ErrorMessage</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ollama Embedding Engine (Cục bộ) -->
+    <div class="col-lg-3 col-md-6">
+        <div class="card h-100 border shadow-xs p-3 rounded-3 bg-white">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-1 mb-2">
+                <span class="fw-bold text-dark">Ollama Embedding</span>
+                <span id="ollamaStatusBadge" class="lib-badge @(Model.Ollama.IsOnline ? "badge-published" : "badge-failed")">
+                    @(Model.Ollama.IsOnline ? "Đang chạy (Cục bộ)" : "Chưa chạy")
+                </span>
+            </div>
+            <div class="small text-muted mb-2">Sinh Vector ngữ nghĩa cục bộ</div>
+            <div class="bg-light p-2 rounded small">
+                <div class="d-flex justify-content-between">
+                    <span>Mô hình:</span>
+                    <span class="badge bg-light text-primary border fw-bold" id="ollamaModel">@Model.Ollama.Model</span>
+                </div>
+                <div class="d-flex justify-content-between mt-1">
+                    <span>Endpoint:</span>
+                    <code id="ollamaEndpoint">@Model.Ollama.Endpoint</code>
+                </div>
+                <div class="d-flex justify-content-between mt-1">
+                    <span>Số chiều:</span>
+                    <strong class="text-dark" id="ollamaDimensions">@Model.Ollama.Dimensions dims</strong>
+                </div>
+            </div>
+            <div id="ollamaErrorBox" class="alert alert-warning py-1 px-2 mb-0 mt-2 small @(Model.Ollama.IsOnline ? "d-none" : "")" style="font-size: 0.78rem;">
+                <svg width="12" height="12" fill="currentColor" class="me-1 flex-shrink-0" viewBox="0 0 16 16">
+                    <path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/>
+                </svg>
+                <span id="ollamaErrorText">@(Model.Ollama.ErrorMessage ?? "Chưa khởi động dịch vụ Ollama (không thể kết nối cổng 11434). Vui lòng chạy lệnh 'ollama serve' trên máy chủ.")</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gemini AI Service (LLM Chat & Reasoning) -->
+    <div class="col-lg-3 col-md-6">
+        <div class="card h-100 border shadow-xs p-3 rounded-3 bg-white">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-1 mb-2">
+                <span class="fw-bold text-dark">Google Gemini AI</span>
+                @if (Model.Gemini.IsConfigured)
+                {
+                    <span class="lib-badge badge-published">Sẵn sàng</span>
+                }
+                else
+                {
+                    <span class="lib-badge badge-draft">Chưa cấu hình</span>
+                }
+            </div>
+            <div class="small text-muted mb-2">LLM Chat, Tool Calling &amp; STT</div>
+            <div class="bg-light p-2 rounded small">
+                <div class="d-flex justify-content-between">
+                    <span>Chat Model:</span>
+                    <span class="badge bg-light text-dark border">@Model.Gemini.ChatModel</span>
+                </div>
+                <div class="d-flex justify-content-between mt-1">
+                    <span>Speech Model:</span>
+                    <span class="badge bg-light text-dark border">@Model.Gemini.SpeechModel</span>
+                </div>
+                <div class="d-flex justify-content-between mt-1">
+                    <span>API Key:</span>
+                    @if (Model.Gemini.IsConfigured)
+                    {
+                        <span class="text-success fw-semibold">✓ @Model.Gemini.ApiKeyMasked</span>
+                    }
+                    else
+                    {
+                        <span class="text-danger fw-semibold">Chưa thiết lập</span>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tesseract OCR Engine -->
+    <div class="col-lg-3 col-md-6">
+        <div class="card h-100 border shadow-xs p-3 rounded-3 bg-white">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-1 mb-2">
+                <span class="fw-bold text-dark">Tesseract OCR Engine</span>
+                @if (Model.Tesseract.IsReady)
+                {
+                    <span class="lib-badge badge-published">Đã nạp</span>
+                }
+                else
+                {
+                    <span class="lib-badge badge-failed">Thiếu model</span>
+                }
+            </div>
+            <div class="small text-muted mb-2">Nhận dạng chữ trên PDF scan/ảnh</div>
+            <div class="bg-light p-2 rounded small">
+                <div class="d-flex justify-content-between">
+                    <span>Tiếng Việt (vie):</span>
+                    @if (Model.Tesseract.VieModelBytes > 0)
+                    {
+                        <span class="badge bg-light text-success border">Sẵn sàng</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-light text-danger border">Thiếu tệp</span>
+                    }
+                </div>
+                <div class="d-flex justify-content-between mt-1">
+                    <span>Tiếng Anh (eng):</span>
+                    @if (Model.Tesseract.EngModelBytes > 0)
+                    {
+                        <span class="badge bg-light text-success border">Sẵn sàng</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-light text-danger border">Thiếu tệp</span>
+                    }
+                </div>
+                <div class="d-flex justify-content-between mt-1">
+                    <span>Chế độ:</span>
+                    <strong class="text-dark">OCR cục bộ</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- KHỐI 2: CÔNG TẮC VẬN HÀNH KHẨN CẤP (KILL SWITCH) -->
+<div class="card border shadow-xs rounded-3 mb-4 bg-white">
+    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h6 class="mb-0 fw-bold">Công tắc Vận hành Khẩn cấp (Chatbot Kill Switch)</h6>
+            <span class="small text-muted">Bật hoặc tạm dừng phục vụ Chatbot ngay lập tức khi bảo trì hoặc phát sinh sự cố.</span>
+        </div>
+        <div>
+            <span id="killSwitchBadge" class="lib-badge @(Model.IsChatbotEnabled ? "badge-published" : "badge-draft")">
+                @(Model.IsChatbotEnabled ? "Chatbot ĐANG BẬT" : "Chatbot ĐANG TẮT")
+            </span>
+        </div>
+    </div>
+    <div class="card-body p-3">
+        <form id="killSwitchForm" asp-action="ToggleKillSwitch" method="post" class="row g-3 align-items-center">
+            @Html.AntiForgeryToken()
+            <div class="col-md-3">
+                <div class="form-check form-switch fs-5">
+                    <input class="form-check-input" type="checkbox" id="switchEnabled" name="isEnabled" value="true" @(Model.IsChatbotEnabled ? "checked" : "")>
+                    <label id="switchEnabledLabel" class="form-check-label fs-6 fw-bold" for="switchEnabled">
+                        @(Model.IsChatbotEnabled ? "Cho phép bạn đọc chat" : "Tạm dừng phục vụ")
+                    </label>
+                </div>
+            </div>
+            <div class="col-md-7">
+                <input type="text" id="killSwitchMessageInput" name="maintenanceMessage" class="form-control"
+                       value="@Model.MaintenanceMessage"
+                       placeholder="Thông báo hiển thị cho bạn đọc khi tạm dừng...">
+            </div>
+            <div class="col-md-2 text-end">
+                <button type="submit" id="btnSaveKillSwitch" class="btn btn-primary btn-sm w-100">
+                    Lưu trạng thái
+                </button>
+            </div>
+        </form>
+        <div id="killSwitchFeedback" class="alert alert-success py-1 px-2 mt-2 mb-0 small d-none" style="font-size: 0.8rem;"></div>
+        @if (Model.LastUpdatedTime != null)
+        {
+            <div id="killSwitchLastUpdated" class="text-muted small mt-2">
+                Cập nhật lần cuối: @Model.LastUpdatedTime.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss") bởi: <strong>@Model.LastUpdatedBy</strong>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- KHỐI 3: ĐIỀU PHỐI ĐỒNG BỘ DỮ LIỆU VECTOR -->
+<div class="card border shadow-xs rounded-3 mb-4 bg-white">
+    <div class="card-header bg-white py-3 border-bottom">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h6 class="mb-0 fw-bold">Điều phối Đồng bộ Vector (Vector Sync Center)</h6>
+                <span class="small text-muted">Tự động nhận diện sách mới hoặc thay đổi, không cào bằng lãng phí tài nguyên.</span>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                <!-- Nút Đồng bộ gia tăng (Mặc định) -->
+                <form asp-action="SyncIncremental" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        Đồng bộ Gia tăng
+                    </button>
+                </form>
+
+                <!-- Nút Đồng bộ cưỡng bức mở Modal -->
+                <button type="button" class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#forceSyncModal">
+                    Đồng bộ Toàn bộ (Cưỡng bức)
+                </button>
+
+                <!-- Nút Hủy hàng đợi -->
+                @if (Model.PendingJobsCount > 0 || Model.ProcessingJobsCount > 0)
+                {
+                    <form asp-action="CancelPendingJobs" method="post" class="d-inline" onsubmit="return confirm('Bạn có chắc muốn hủy các tác vụ đang chờ trong hàng đợi?');">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="cancelRunning" value="true" />
+                        <button type="submit" class="btn btn-outline-danger btn-sm">
+                            Hủy hàng đợi (@(Model.PendingJobsCount + Model.ProcessingJobsCount) jobs)
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="card-body p-3">
+        <div class="row g-3 text-center">
+            <div class="col-6 col-md">
+                <div class="p-3 bg-light rounded">
+                    <div class="text-muted small">Sách đã công bố</div>
+                    <div class="fs-4 fw-bold text-dark" id="statPublishedBooks">@Model.TotalPublishedBooks</div>
+                </div>
+            </div>
+            <div class="col-6 col-md">
+                <div class="p-3 bg-light rounded">
+                    <div class="text-muted small">Đã lập chỉ mục AI</div>
+                    <div class="fs-4 fw-bold text-primary" id="statIndexedBooks">@Model.TotalIndexedBooks</div>
+                </div>
+            </div>
+            <div class="col-6 col-md">
+                <div class="p-3 bg-light rounded">
+                    <div class="text-muted small">Đang chờ (Pending)</div>
+                    <div class="fs-4 fw-bold text-secondary" id="statPendingJobs">@Model.PendingJobsCount</div>
+                </div>
+            </div>
+            <div class="col-6 col-md">
+                <div class="p-3 bg-light rounded">
+                    <div class="text-muted small">Đang xử lý (Processing)</div>
+                    <div class="fs-4 fw-bold text-dark" id="statProcessingJobs">@Model.ProcessingJobsCount</div>
+                </div>
+            </div>
+            <div class="col-6 col-md">
+                <div class="p-3 bg-light rounded">
+                    <div class="text-muted small">Lỗi (Failed)</div>
+                    <div class="fs-4 fw-bold @(Model.FailedJobsCount > 0 ? "text-danger" : "text-muted")" id="statFailedJobs">@Model.FailedJobsCount</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- BANNER TIẾN TRÌNH LIVE REALTIME -->
+        <div id="liveJobProgressCard" class="card border-primary bg-primary-subtle rounded-3 mt-3 p-3 shadow-xs @(Model.ProcessingJobsCount > 0 ? "" : "d-none")">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="spinner-grow spinner-grow-sm text-primary" role="status" aria-hidden="true"></span>
+                    <span class="fw-bold text-primary" id="liveJobTitle">
+                        @(Model.ProcessingJobsCount > 0 ? "Đang xử lý dữ liệu vector..." : "")
+                    </span>
+                </div>
+                <span class="badge bg-primary px-3 py-1" id="liveJobBadge">Đang đọc & sinh vector</span>
+            </div>
+            <div class="progress mb-2" style="height: 10px;">
+                <div id="liveJobProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+            <div class="d-flex justify-content-between text-muted small">
+                <span id="liveJobPages">Đang chuẩn bị trích xuất nội dung...</span>
+                <span id="liveJobChunks">0 vector chunks</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- KHỐI 4: BẢNG GIÁM SÁT TIẾN TRÌNH LẬP CHỈ MỤC (INDEXING JOBS MONITOR) -->
+<div class="card border shadow-xs rounded-3 overflow-hidden bg-white">
+    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h6 class="mb-0 fw-bold">Tiến trình Lập chỉ mục gần đây (Indexing Queue)</h6>
+        <div class="d-flex align-items-center gap-2">
+            <span id="liveSyncStatusIndicator" class="small text-muted d-none align-items-center gap-1">
+                <span class="spinner-border spinner-border-sm text-primary" style="width: 12px; height: 12px;"></span>
+                <span>Đang đồng bộ live...</span>
+            </span>
+            <span class="badge bg-light text-secondary border">20 tác vụ mới nhất</span>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="lib-table">
+                <thead>
+                    <tr>
+                        <th>Job ID</th>
+                        <th>Tên Sách</th>
+                        <th>Loại Job</th>
+                        <th>Trạng thái</th>
+                        <th>Tiến trình</th>
+                        <th>Số Chunks</th>
+                        <th>Thử lại</th>
+                        <th>Thời gian</th>
+                        <th>Chi tiết / Lỗi</th>
+                        <th class="text-end" style="min-width: 110px;">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody id="indexingJobTableBody">
+                    @if (Model.RecentJobs.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="10" class="text-center py-4 text-muted">
+                                Chưa có tác vụ lập chỉ mục nào trong hệ thống.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var job in Model.RecentJobs)
+                        {
+                            <tr id="jobRow-@job.JobId">
+                                <td class="fw-semibold">#@job.JobId</td>
+                                <td>
+                                    <a asp-controller="Books" asp-action="Edit" asp-route-id="@job.BookId" class="text-decoration-none fw-semibold">
+                                        @job.BookTitle
+                                    </a>
+                                </td>
+                                <td>
+                                    <span class="badge bg-light text-secondary border">@job.JobType</span>
+                                </td>
+                                <td>
+                                    @if (job.Status == "COMPLETED")
+                                    {
+                                        <span class="lib-badge badge-published">Hoàn tất</span>
+                                    }
+                                    else if (job.Status == "PROCESSING")
+                                    {
+                                        <span class="lib-badge badge-pending">Đang xử lý</span>
+                                    }
+                                    else if (job.Status == "PENDING")
+                                    {
+                                        <span class="lib-badge badge-draft">Đang chờ</span>
+                                    }
+                                    else if (job.Status == "FAILED")
+                                    {
+                                        <span class="lib-badge badge-failed">Lỗi</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="lib-badge badge-hidden">@job.Status</span>
+                                    }
+                                </td>
+                                <td class="small">
+                                    @if (job.TotalPages != null && job.TotalPages > 0)
+                                    {
+                                        <span>@(job.ProcessedPages ?? 0)/@job.TotalPages trang</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">-</span>
+                                    }
+                                </td>
+                                <td class="small">
+                                    @(job.TotalChunks != null ? job.TotalChunks.Value.ToString("N0") : "-")
+                                </td>
+                                <td class="small">@job.RetryCount</td>
+                                <td class="small">
+                                    <div>@job.CreatedAt.ToLocalTime().ToString("HH:mm:ss")</div>
+                                    <div class="text-muted" style="font-size: 0.75rem;">@job.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</div>
+                                </td>
+                                <td class="small">
+                                    @if (!string.IsNullOrWhiteSpace(job.ErrorMessage))
+                                    {
+                                        <span class="text-danger d-inline-block text-truncate" style="max-width: 220px;" title="@job.ErrorMessage">
+                                            <svg width="12" height="12" fill="currentColor" class="me-1 flex-shrink-0" viewBox="0 0 16 16">
+                                                <path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/>
+                                            </svg>
+                                            @job.ErrorMessage
+                                        </span>
+                                    }
+                                    else if (job.Status == "COMPLETED")
+                                    {
+                                        <span class="text-muted">Thành công</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">-</span>
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <div class="d-inline-flex gap-1">
+                                        <form asp-action="SyncSingleBook" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="bookId" value="@job.BookId" />
+                                            <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+                                            <button type="submit" class="btn btn-outline-primary btn-sm py-0 px-2" style="font-size: 0.78rem;" title="Đưa cuốn sách này vào hàng đợi lập chỉ mục lại">
+                                                Index lại
+                                            </button>
+                                        </form>
+                                        <a asp-controller="Books" asp-action="Edit" asp-route-id="@job.BookId" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" title="Xem/sửa sách">
+                                            Sửa
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL XÁC NHẬN ĐỒNG BỘ CƯỠNG BỨC TOÀN BỘ -->
+<div class="modal fade" id="forceSyncModal" tabindex="-1" aria-labelledby="forceSyncModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="SyncForceAll" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h6 class="modal-title text-danger fw-bold" id="forceSyncModalLabel">Xác nhận Đồng bộ Toàn bộ</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body small">
+                    <p class="mb-2">Thao tác này sẽ nạp lại <strong>toàn bộ @Model.TotalPublishedBooks cuốn sách đã công bố</strong> vào hàng đợi lập chỉ mục:</p>
+                    <ul class="text-muted">
+                        <li>Hệ thống sẽ đọc lại toàn bộ các file PDF từ đầu.</li>
+                        <li>Chạy lại OCR Tesseract trên toàn bộ các trang scan hình ảnh.</li>
+                        <li>Tạo vector embedding cục bộ qua Ollama bge-m3 cho toàn bộ đoạn văn bản.</li>
+                    </ul>
+                    <div class="alert alert-warning py-2 mb-3">
+                        Khuyến nghị: Chỉ sử dụng khi bạn thay đổi mô hình Embedding mới hoặc Qdrant bị mất dữ liệu. Đối với sách thông thường, vui lòng dùng <strong>Đồng bộ Gia tăng</strong>.
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="confirm" value="true" id="chkConfirmForce" required>
+                        <label class="form-check-label fw-bold" for="chkConfirmForce">
+                            Tôi hiểu rõ tác động và muốn đồng bộ lại toàn bộ thư viện.
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy bỏ</button>
+                    <button type="submit" class="btn btn-danger btn-sm">Bắt đầu Đồng bộ Toàn bộ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div id="adminChatbotConfig"
+     data-live-status-url="@Url.Action("GetLiveStatusJson", "Chatbot", new { area = "Admin" })"
+     data-test-connections-url="@Url.Action("TestAiConnections", "Chatbot", new { area = "Admin" })"
+     hidden></div>
+
+@section Scripts {
+    <script src="~/js/admin-chatbot.js" asp-append-version="true"></script>
+}

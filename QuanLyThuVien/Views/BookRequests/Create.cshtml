@@ -1,0 +1,89 @@
+@model QuanLyThuVien.Models.ViewModels.CreateBookRequestViewModel
+@{
+    ViewData["Title"] = "Gửi đề xuất sách mới";
+}
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-7">
+            <div class="card shadow-sm border-0">
+                <div class="card-body p-4">
+                    <h3 class="card-title fw-bold text-primary mb-3">Đề xuất sách mới</h3>
+                    <p class="text-secondary small mb-4">
+                        Chia sẻ tài liệu PDF hữu ích cho cộng đồng. Sách sau khi được quản trị viên duyệt sẽ xuất hiện trong kho sách chung.
+                    </p>
+
+                    <form asp-action="Create" method="post" enctype="multipart/form-data">
+                        @Html.AntiForgeryToken()
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                        <div class="mb-3">
+                            <label asp-for="Title" class="form-label">Tên sách <span class="text-danger">*</span></label>
+                            <input asp-for="Title" class="form-control" placeholder="Ví dụ: Lập trình C# cơ bản đến nâng cao" autofocus />
+                            <span asp-validation-for="Title" class="text-danger small"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="AuthorName" class="form-label">Tên tác giả (nếu biết)</label>
+                            <input asp-for="AuthorName" class="form-control" placeholder="Ví dụ: Nguyễn Văn B" />
+                            <span asp-validation-for="AuthorName" class="text-danger small"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="PdfFile" class="form-label">Tệp tài liệu PDF (Tối đa 50 MB) <span class="text-danger">*</span></label>
+                            <input asp-for="PdfFile" type="file" class="form-control" accept=".pdf,application/pdf" />
+                            <span asp-validation-for="PdfFile" class="text-danger small"></span>
+                            <div id="pdfFileClientError" class="text-danger small mt-1 d-none"></div>
+                            <div class="form-text">Chỉ chấp nhận tệp định dạng .pdf hợp lệ, dung lượng không quá 50 MB.</div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label asp-for="Note" class="form-label">Ghi chú hoặc lời nhắn</label>
+                            <textarea asp-for="Note" class="form-control" rows="3" placeholder="Thông tin thêm về nguồn gốc tài liệu, đối tượng phù hợp..."></textarea>
+                            <span asp-validation-for="Note" class="text-danger small"></span>
+                        </div>
+
+                        <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2">
+                            <a asp-action="Index" class="btn btn-outline-secondary w-100 w-sm-auto">Hủy bỏ</a>
+                            <button type="submit" class="btn btn-primary px-4 w-100 w-sm-auto">Gửi đề xuất</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        document.querySelector('input[name="PdfFile"]')?.addEventListener('change', function () {
+            const errorBox = document.getElementById('pdfFileClientError');
+            const showErr = (msg) => {
+                if (errorBox) {
+                    errorBox.textContent = msg;
+                    errorBox.classList.remove('d-none');
+                } else if (typeof window.libShowToast === 'function') {
+                    window.libShowToast(msg, true);
+                }
+            };
+            if (errorBox) {
+                errorBox.textContent = '';
+                errorBox.classList.add('d-none');
+            }
+
+            const file = this.files[0];
+            if (!file) return;
+
+            if (!file.name.toLowerCase().endsWith('.pdf')) {
+                showErr('Chỉ chấp nhận tệp có định dạng .pdf.');
+                this.value = '';
+                return;
+            }
+            if (file.size > 50 * 1024 * 1024) {
+                showErr(`Tệp "${file.name}" có dung lượng ${(file.size / 1024 / 1024).toFixed(1)} MB, vượt quá giới hạn 50 MB.`);
+                this.value = '';
+            }
+        });
+    </script>
+}

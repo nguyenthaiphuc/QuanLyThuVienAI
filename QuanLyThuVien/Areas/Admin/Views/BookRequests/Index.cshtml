@@ -1,0 +1,103 @@
+@model List<QuanLyThuVien.Models.BookRequest>
+@{
+    ViewData["Title"] = "Quản lý đề xuất sách";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h4 class="fw-bold text-dark mb-1">Danh sách đề xuất tài liệu</h4>
+        <div class="text-muted small">Xét duyệt và chuyển đổi đề xuất từ bạn đọc thành tài liệu chính thức</div>
+    </div>
+</div>
+
+<div class="card border shadow-xs rounded-3 mb-4 bg-white">
+    <div class="card-body p-3">
+        <form method="get" asp-action="Index" class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <select name="status" class="form-select" onchange="this.form.submit()">
+                    <option value="">-- Tất cả trạng thái --</option>
+                    <option value="PENDING" selected="@(ViewBag.Status == "PENDING" ? "selected" : null)">Chờ xét duyệt (PENDING)</option>
+                    <option value="APPROVED" selected="@(ViewBag.Status == "APPROVED" ? "selected" : null)">Đã duyệt (APPROVED)</option>
+                    <option value="REJECTED" selected="@(ViewBag.Status == "REJECTED" ? "selected" : null)">Từ chối (REJECTED)</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1">Lọc</button>
+                @if (!string.IsNullOrEmpty(ViewBag.Status))
+                {
+                    <a asp-action="Index" class="btn btn-outline-secondary">Xóa</a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card border shadow-xs rounded-3 overflow-hidden bg-white">
+    <div class="card-body p-0">
+        @if (!Model.Any())
+        {
+            <div class="empty-state py-4">
+                <div class="empty-state-title fs-6">Không có đề xuất nào phù hợp</div>
+                <div class="empty-state-desc small">Các yêu cầu đóng góp sách từ bạn đọc sẽ hiển thị tại đây.</div>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="lib-table">
+                    <thead>
+                        <tr>
+                            <th>Tên tài liệu</th>
+                            <th>Tác giả</th>
+                            <th>Người gửi</th>
+                            <th>Tệp đính kèm</th>
+                            <th>Thời gian gửi</th>
+                            <th>Trạng thái</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var req in Model)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold text-dark">@req.Title</div>
+                                    @if (req.CreatedBook != null)
+                                    {
+                                        <div class="small text-primary" style="font-size: 0.8rem;">
+                                            &rarr; Sách đã tạo: <a asp-area="Admin" asp-controller="Books" asp-action="Edit" asp-route-id="@req.CreatedBookId" class="text-decoration-none">#@req.CreatedBookId - @req.CreatedBook.Title</a>
+                                        </div>
+                                    }
+                                </td>
+                                <td class="small">@(string.IsNullOrEmpty(req.AuthorName) ? "Chưa rõ" : req.AuthorName)</td>
+                                <td class="small">@(req.User?.FullName ?? req.User?.Email)</td>
+                                <td class="small">
+                                    <div class="text-truncate" style="max-width: 180px;">@req.OriginalFileName</div>
+                                    <span class="badge bg-light text-secondary border">@((req.PdfSize / 1024.0 / 1024.0).ToString("0.##")) MB</span>
+                                </td>
+                                <td class="small text-muted">@req.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>
+                                    @if (req.Status == QuanLyThuVien.Models.RequestStatus.Pending)
+                                    {
+                                        <span class="lib-badge badge-pending">Chờ duyệt</span>
+                                    }
+                                    else if (req.Status == QuanLyThuVien.Models.RequestStatus.Approved)
+                                    {
+                                        <span class="lib-badge badge-published">Đã duyệt</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="lib-badge badge-failed">Từ chối</span>
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <a asp-action="Details" asp-route-id="@req.Id" class="btn btn-outline-primary btn-sm">Xem xét</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

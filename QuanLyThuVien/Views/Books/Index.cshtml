@@ -1,0 +1,351 @@
+@model QuanLyThuVien.Models.ViewModels.BookListViewModel
+@{
+    ViewData["Title"] = "Kho sách & Tìm kiếm";
+    var selectedCategoryIds = new HashSet<int>(Model.CategoryIds);
+    if (Model.CategoryId.HasValue && Model.CategoryId.Value > 0)
+    {
+        selectedCategoryIds.Add(Model.CategoryId.Value);
+    }
+}
+
+<form id="catalogSearchForm"
+      method="get"
+      asp-action="Index"
+      data-results-url="@Url.Action("Results", "Books")">
+    <input type="hidden" name="viewMode" id="viewModeInput" value="@Model.ViewMode" />
+    <input type="hidden" name="page" id="currentPageInput" value="@Model.CurrentPage" />
+
+    <!-- Hero Search Section -->
+    <div class="search-hero">
+        <h1 class="search-hero-title">Kho Sách &amp; Tra Cứu</h1>
+        <p class="search-hero-desc">
+            Gõ từ khóa hoặc chọn tiêu chí bên dưới — danh sách tài liệu tự động thu hẹp tức thì.
+        </p>
+
+        <div class="search-box-wrap">
+            <div class="search-input-group">
+                <div class="search-input-main">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="text-secondary flex-shrink-0" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+
+                    <input type="text"
+                           id="mainSearchInput"
+                           name="search"
+                           value="@Model.Search"
+                           maxlength="200"
+                           class="search-input-field"
+                           placeholder="Tìm tên sách, tác giả, thể loại..."
+                           autocomplete="off" />
+
+                    <button type="button"
+                            id="mainSearchClearBtn"
+                            class="search-clear-btn @(string.IsNullOrEmpty(Model.Search) ? "d-none" : "")"
+                            title="Xóa tìm kiếm"
+                            aria-label="Xóa từ khóa">
+                        <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                            <path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854Z"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="search-input-actions">
+                    <button type="submit" class="btn btn-primary search-submit-btn">
+                        Tìm kiếm
+                    </button>
+
+                    <button type="button"
+                            class="btn search-advanced-btn d-lg-none"
+                            data-bs-toggle="offcanvas"
+                            data-bs-target="#filterSidebarDrawer"
+                            aria-controls="filterSidebarDrawer"
+                            title="Mở bộ lọc tìm kiếm">
+                        <svg width="14" height="14" fill="currentColor" class="me-1" viewBox="0 0 16 16" aria-hidden="true">
+                            <path d="M6 10.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 0 1h-3a.5.5 0 0 1-.5-.5zm-2-3a.5.5 0 0 1 .5-.5h7a.5.5 0 0 1 0 1h-7a.5.5 0 0 1-.5-.5zm-2-3a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5z"/>
+                        </svg>
+                        <span>Bộ lọc</span>
+                        <span id="mobileFilterCountBadge"
+                              class="badge rounded-pill bg-primary text-white ms-1 @(Model.ActiveFilterCount > 0 ? "" : "d-none")">@Model.ActiveFilterCount</span>
+                    </button>
+                </div>
+            </div>
+
+            @if (Model.TrendingCategories.Any())
+            {
+                <div class="search-trending-chips">
+                    <span class="trending-chips-label">Chủ đề phổ biến:</span>
+                    @foreach (var cat in Model.TrendingCategories)
+                    {
+                        var isCurrent = selectedCategoryIds.Contains(cat.Id);
+                        <a href="@Url.Action("Index", "Books", new { categoryIds = cat.Id })"
+                           data-category-id="@cat.Id"
+                           class="trending-chip-item @(isCurrent ? "active" : "")">
+                            @cat.Name
+                        </a>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Main Content Area: Sidebar / Mobile Offcanvas + Reactive Results -->
+    <div class="row g-4">
+        <div class="col-lg-3">
+            <div id="filterSidebarDrawer"
+                 class="offcanvas-lg offcanvas-start catalog-filter-offcanvas"
+                 tabindex="-1"
+                 aria-labelledby="filterDrawerLabel">
+                <div class="offcanvas-header border-bottom d-lg-none">
+                    <h2 class="offcanvas-title fs-6 fw-bold mb-0" id="filterDrawerLabel">Bộ lọc tìm kiếm</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#filterSidebarDrawer" aria-label="Đóng bộ lọc"></button>
+                </div>
+                <div class="offcanvas-body p-lg-0 d-flex flex-column">
+                    <aside class="filter-sidebar w-100" aria-label="Bộ lọc tìm kiếm">
+                        <div class="filter-sidebar-header">
+                            <h2 class="filter-sidebar-title">
+                                <svg width="16" height="16" fill="currentColor" class="text-primary" viewBox="0 0 16 16" aria-hidden="true">
+                                    <path d="M1.5 1.5A.5.5 0 0 1 2 1h12a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-.128.334L10 8.692V13.5a.5.5 0 0 1-.342.474l-3 1A.5.5 0 0 1 6 14.5V8.692L1.628 3.834A.5.5 0 0 1 1.5 3.5v-2z"/>
+                                </svg>
+                                Bộ lọc
+                            </h2>
+                            <button type="button"
+                                    id="resetFiltersBtn"
+                                    class="btn btn-link btn-sm p-0 filter-reset-link @(Model.HasActiveFilters ? "" : "d-none")">
+                                Đặt lại
+                            </button>
+                        </div>
+
+                        <!-- Filter Section: Thể loại -->
+                        @if (Model.Categories.Any())
+                        {
+                            <div class="filter-section">
+                                <button type="button"
+                                        class="filter-section-title"
+                                        data-bs-toggle="collapse"
+                                        data-bs-target="#categoryFilterBody"
+                                        aria-expanded="true">
+                                    <span>Thể loại</span>
+                                    <svg width="12" height="12" fill="currentColor" class="filter-chevron" viewBox="0 0 16 16" aria-hidden="true">
+                                        <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
+                                    </svg>
+                                </button>
+                                <div id="categoryFilterBody" class="collapse show">
+                                    <div class="filter-checkbox-list" id="categoryCheckboxList">
+                                        @for (int i = 0; i < Model.Categories.Count; i++)
+                                        {
+                                            var cat = Model.Categories[i];
+                                            var isChecked = selectedCategoryIds.Contains(cat.Id);
+                                            var count = Model.CategoryCounts.GetValueOrDefault(cat.Id, 0);
+                                            var isExtra = i >= 5 && !isChecked;
+
+                                            <label class="filter-checkbox-item category-list-item @(isExtra ? "d-none" : "") @(count == 0 && !isChecked ? "is-zero-count" : "")"
+                                                   data-name="@cat.Name"
+                                                   data-extra="@(i >= 5 ? "true" : "false")">
+                                                <span class="d-flex align-items-center text-truncate pe-2 min-w-0">
+                                                    <input type="checkbox"
+                                                           name="categoryIds"
+                                                           value="@cat.Id"
+                                                           data-facet-type="category"
+                                                           data-facet-id="@cat.Id"
+                                                           @(isChecked ? "checked" : "") />
+                                                    <span class="text-truncate" title="@cat.Name">@cat.Name</span>
+                                                </span>
+                                                <span class="filter-count-badge" data-count-for="category-@cat.Id">(@count)</span>
+                                            </label>
+                                        }
+                                    </div>
+                                    @if (Model.Categories.Count > 5)
+                                    {
+                                        <button type="button"
+                                                id="toggleCategoryBtn"
+                                                class="btn btn-link btn-sm p-0 mt-1 text-decoration-none"
+                                                style="font-size: 0.8rem;">
+                                            Xem thêm &darr;
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        }
+
+                        <!-- Filter Section: Tác giả -->
+                        @if (Model.Authors.Any())
+                        {
+                            <div class="filter-section">
+                                <button type="button"
+                                        class="filter-section-title"
+                                        data-bs-toggle="collapse"
+                                        data-bs-target="#authorFilterBody"
+                                        aria-expanded="true">
+                                    <span>Tác giả</span>
+                                    <svg width="12" height="12" fill="currentColor" class="filter-chevron" viewBox="0 0 16 16" aria-hidden="true">
+                                        <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
+                                    </svg>
+                                </button>
+                                <div id="authorFilterBody" class="collapse show">
+                                    <div class="mb-2">
+                                        <input type="text"
+                                               id="authorSearchInput"
+                                               class="form-control form-control-sm"
+                                               placeholder="Lọc nhanh tác giả..."
+                                               maxlength="100"
+                                               autocomplete="off" />
+                                    </div>
+                                    <div class="filter-checkbox-list" id="authorCheckboxList">
+                                        @for (int i = 0; i < Model.Authors.Count; i++)
+                                        {
+                                            var author = Model.Authors[i];
+                                            var isChecked = Model.AuthorIds.Contains(author.Id);
+                                            var count = Model.AuthorCounts.GetValueOrDefault(author.Id, 0);
+                                            var isExtra = i >= 5 && !isChecked;
+
+                                            <label class="filter-checkbox-item author-list-item @(isExtra ? "d-none" : "") @(count == 0 && !isChecked ? "is-zero-count" : "")"
+                                                   data-name="@author.Name"
+                                                   data-extra="@(i >= 5 ? "true" : "false")">
+                                                <span class="d-flex align-items-center text-truncate pe-2 min-w-0">
+                                                    <input type="checkbox"
+                                                           name="authorIds"
+                                                           value="@author.Id"
+                                                           data-facet-type="author"
+                                                           data-facet-id="@author.Id"
+                                                           @(isChecked ? "checked" : "") />
+                                                    <span class="text-truncate" title="@author.Name">@author.Name</span>
+                                                </span>
+                                                <span class="filter-count-badge" data-count-for="author-@author.Id">(@count)</span>
+                                            </label>
+                                        }
+                                    </div>
+                                    @if (Model.Authors.Count > 5)
+                                    {
+                                        <button type="button"
+                                                id="toggleAuthorBtn"
+                                                class="btn btn-link btn-sm p-0 mt-1 text-decoration-none"
+                                                style="font-size: 0.8rem;">
+                                            Xem thêm &darr;
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        }
+
+                        <!-- Filter Section: Năm xuất bản -->
+                        @{
+                            var hasYearFilter = Model.FromYear.HasValue || Model.ToYear.HasValue;
+                        }
+                        <div class="filter-section">
+                            <button type="button"
+                                    class="filter-section-title @(hasYearFilter ? "" : "collapsed")"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#yearFilterBody"
+                                    aria-expanded="@(hasYearFilter ? "true" : "false")">
+                                <span>Năm xuất bản</span>
+                                <svg width="12" height="12" fill="currentColor" class="filter-chevron" viewBox="0 0 16 16" aria-hidden="true">
+                                    <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
+                                </svg>
+                            </button>
+                            <div id="yearFilterBody" class="collapse @(hasYearFilter ? "show" : "")">
+                                <div class="d-flex align-items-center gap-2 mb-2">
+                                    <input type="number"
+                                           id="fromYearInput"
+                                           name="fromYear"
+                                           value="@Model.FromYear"
+                                           placeholder="Từ năm"
+                                           min="1000"
+                                           max="2100"
+                                           class="form-control form-control-sm" />
+                                    <span class="text-muted">-</span>
+                                    <input type="number"
+                                           id="toYearInput"
+                                           name="toYear"
+                                           value="@Model.ToYear"
+                                           placeholder="Đến năm"
+                                           min="1000"
+                                           max="2100"
+                                           class="form-control form-control-sm" />
+                                </div>
+                                <div class="d-flex flex-wrap gap-1">
+                                    <button type="button" class="year-preset-btn" data-from-year="2020" data-to-year="">Từ 2020</button>
+                                    <button type="button" class="year-preset-btn" data-from-year="2023" data-to-year="">Từ 2023</button>
+                                    <button type="button" class="year-preset-btn" data-from-year="" data-to-year="2019">Trước 2020</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Filter Section: Nhà xuất bản -->
+                        @if (Model.AvailablePublishers.Any())
+                        {
+                            var hasPublisher = !string.IsNullOrEmpty(Model.Publisher);
+                            <div class="filter-section">
+                                <button type="button"
+                                        class="filter-section-title @(hasPublisher ? "" : "collapsed")"
+                                        data-bs-toggle="collapse"
+                                        data-bs-target="#publisherFilterBody"
+                                        aria-expanded="@(hasPublisher ? "true" : "false")">
+                                    <span>Nhà xuất bản</span>
+                                    <svg width="12" height="12" fill="currentColor" class="filter-chevron" viewBox="0 0 16 16" aria-hidden="true">
+                                        <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
+                                    </svg>
+                                </button>
+                                <div id="publisherFilterBody" class="collapse @(hasPublisher ? "show" : "")">
+                                    <select id="publisherSelect" name="publisher" class="form-select form-select-sm">
+                                        <option value="">-- Tất cả nhà xuất bản --</option>
+                                        @foreach (var pub in Model.AvailablePublishers)
+                                        {
+                                            <option value="@pub" selected="@(Model.Publisher == pub ? "selected" : null)">@pub</option>
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                        }
+
+                        <!-- Filter Section: Ngôn ngữ -->
+                        @if (Model.AvailableLanguages.Any())
+                        {
+                            var hasLanguage = !string.IsNullOrEmpty(Model.Language);
+                            <div class="filter-section">
+                                <button type="button"
+                                        class="filter-section-title @(hasLanguage ? "" : "collapsed")"
+                                        data-bs-toggle="collapse"
+                                        data-bs-target="#languageFilterBody"
+                                        aria-expanded="@(hasLanguage ? "true" : "false")">
+                                    <span>Ngôn ngữ</span>
+                                    <svg width="12" height="12" fill="currentColor" class="filter-chevron" viewBox="0 0 16 16" aria-hidden="true">
+                                        <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
+                                    </svg>
+                                </button>
+                                <div id="languageFilterBody" class="collapse @(hasLanguage ? "show" : "")">
+                                    <select id="languageSelect" name="language" class="form-select form-select-sm">
+                                        <option value="">-- Tất cả ngôn ngữ --</option>
+                                        @foreach (var lang in Model.AvailableLanguages)
+                                        {
+                                            <option value="@lang" selected="@(Model.Language == lang ? "selected" : null)">@lang</option>
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                        }
+                    </aside>
+
+                    <div class="d-lg-none mt-3 pt-3 border-top bg-white sticky-bottom pb-2">
+                        <button type="button"
+                                class="btn btn-primary w-100"
+                                data-bs-dismiss="offcanvas"
+                                data-bs-target="#filterSidebarDrawer">
+                            Xem <span id="mobileDrawerResultCount">@Model.TotalItems</span> kết quả
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-9">
+            <div id="catalogResultsRegion" aria-live="polite">
+                <partial name="_CatalogResults" model="Model" />
+            </div>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/js/catalog-search.js" asp-append-version="true"></script>
+}

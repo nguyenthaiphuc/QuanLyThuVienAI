@@ -1,0 +1,220 @@
+@model QuanLyThuVien.Models.ViewModels.AdminBookListViewModel
+@{
+    ViewData["Title"] = "Quản lý sách";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold text-dark mb-1">Biên mục &amp; Quản lý tài liệu</h4>
+        <div class="text-muted small">Hiện có <strong>@Model.TotalBooks</strong> tài liệu phù hợp • Quản lý vòng đời, phân loại, bản quyền và chỉ mục AI</div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap flex-shrink-0">
+        <a asp-action="Taxonomy" class="btn btn-outline-secondary btn-sm text-nowrap">
+            Thể loại &amp; Tác giả
+        </a>
+        <a asp-action="Create" class="btn btn-primary btn-sm text-nowrap">Thêm sách mới</a>
+    </div>
+</div>
+
+<div class="card border shadow-xs rounded-3 mb-4 bg-white">
+    <div class="card-body p-3">
+        <form id="adminBooksFilterForm" method="get" asp-action="Index" class="row g-2 align-items-center">
+            <div class="col-md-6">
+                <input type="text" name="search" class="form-control" placeholder="Tìm theo tiêu đề, tác giả, ISBN..." value="@Model.Search" />
+            </div>
+            <div class="col-md-4">
+                <select name="status" class="form-select" onchange="this.form.submit()">
+                    <option value="">-- Tất cả trạng thái --</option>
+                    <option value="DRAFT" selected="@(Model.Status == "DRAFT" ? "selected" : null)">Bản nháp (DRAFT)</option>
+                    <option value="PUBLISHED" selected="@(Model.Status == "PUBLISHED" ? "selected" : null)">Đang công bố (PUBLISHED)</option>
+                    <option value="HIDDEN" selected="@(Model.Status == "HIDDEN" ? "selected" : null)">Đã ẩn (HIDDEN)</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1">Tìm kiếm</button>
+                @if (!string.IsNullOrEmpty(Model.Search) || !string.IsNullOrEmpty(Model.Status))
+                {
+                    <a asp-action="Index" class="btn btn-outline-secondary">Xóa</a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card border shadow-xs rounded-3 overflow-hidden bg-white">
+    <div class="card-body p-0">
+        @if (!Model.Books.Any())
+        {
+            <div class="empty-state py-4">
+                <div class="empty-state-title fs-6">Không tìm thấy tài liệu phù hợp</div>
+                <div class="empty-state-desc small">Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm.</div>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="lib-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 50px;">Bìa</th>
+                            <th>Tiêu đề tài liệu</th>
+                            <th>Thể loại</th>
+                            <th>Tác giả</th>
+                            <th>Dung lượng</th>
+                            <th>Trạng thái</th>
+                            <th class="text-end" style="min-width: 250px;">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var book in Model.Books)
+                        {
+                            <tr>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(book.CoverPath))
+                                    {
+                                        <img src="@book.CoverPath" style="width: 40px; height: 52px; object-fit: cover;" class="rounded border" alt="Bìa" />
+                                    }
+                                    else
+                                    {
+                                        <div class="bg-light rounded border text-center text-muted font-monospace" style="width: 40px; height: 52px; line-height: 52px; font-size: 10px;">
+                                            PDF
+                                        </div>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="fw-semibold text-dark">@book.Title</div>
+                                    <div class="small text-muted" style="font-size: 0.8rem;">Ngày tạo: @book.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                                </td>
+                                <td>
+                                    @if (book.BookCategories.Any())
+                                    {
+                                        <div class="d-flex flex-wrap gap-1">
+                                            @foreach (var bc in book.BookCategories)
+                                            {
+                                                <span class="badge bg-light text-secondary border">@bc.Category.Name</span>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">Chưa phân loại</span>
+                                    }
+                                </td>
+                                <td class="small">
+                                    @if (book.BookAuthors.Any())
+                                    {
+                                        @string.Join(", ", book.BookAuthors.Select(ba => ba.Author.Name))
+                                    }
+                                    else
+                                    {
+                                        <span class="text-danger small">Chưa rõ</span>
+                                    }
+                                </td>
+                                <td class="small text-muted text-nowrap">@((book.PdfSize / 1024.0 / 1024.0).ToString("0.##")) MB</td>
+                                <td>
+                                    @if (book.Status == QuanLyThuVien.Models.BookStatus.Published)
+                                    {
+                                        <span class="lib-badge badge-published">Công bố</span>
+                                    }
+                                    else if (book.Status == QuanLyThuVien.Models.BookStatus.Draft)
+                                    {
+                                        <span class="lib-badge badge-draft">Nháp</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="lib-badge badge-hidden">Đã ẩn</span>
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <div class="d-inline-flex gap-1">
+                                        <a asp-action="PreviewPdf" asp-route-id="@book.Id" target="_blank" class="btn btn-outline-secondary btn-sm" title="Xem trước PDF">Xem PDF</a>
+                                        <a asp-action="Edit" asp-route-id="@book.Id" class="btn btn-outline-primary btn-sm">Sửa</a>
+
+                                        @if (book.Status == QuanLyThuVien.Models.BookStatus.Published)
+                                        {
+                                            <form asp-area="Admin" asp-controller="Chatbot" asp-action="SyncSingleBook" asp-route-bookId="@book.Id" asp-route-returnUrl="@Context.Request.Path@Context.Request.QueryString" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn btn-outline-secondary btn-sm" title="Lập chỉ mục lại Vector AI cho tài liệu này">
+                                                    Chỉ mục
+                                                </button>
+                                            </form>
+                                        }
+
+                                        @if (book.Status != QuanLyThuVien.Models.BookStatus.Published)
+                                        {
+                                            <form asp-action="Publish" asp-route-id="@book.Id" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn btn-outline-success btn-sm">Công bố</button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <form asp-action="Hide" asp-route-id="@book.Id" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn btn-outline-warning btn-sm">Ẩn</button>
+                                            </form>
+                                        }
+
+                                        <form asp-action="Delete" asp-route-id="@book.Id" method="post" class="d-inline" onsubmit="return confirm('Bạn có chắc chắn muốn xóa vĩnh viễn cuốn sách này? Thao tác không thể khôi phục!');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (Model.TotalPages > 1)
+            {
+                int currentPage = Model.CurrentPage;
+                int totalPages = Model.TotalPages;
+                int startPage = Math.Max(1, currentPage - 2);
+                int endPage = Math.Min(totalPages, currentPage + 2);
+
+                <div class="p-3 border-top">
+                    <ul class="pagination justify-content-center mb-0">
+                        <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-page="@(currentPage - 1)" asp-route-search="@Model.Search" asp-route-status="@Model.Status" aria-label="Trang trước">&laquo;</a>
+                        </li>
+
+                        @if (startPage > 1)
+                        {
+                            <li class="page-item">
+                                <a class="page-link" asp-action="Index" asp-route-page="1" asp-route-search="@Model.Search" asp-route-status="@Model.Status">1</a>
+                            </li>
+                            @if (startPage > 2)
+                            {
+                                <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                            }
+                        }
+
+                        @for (int i = startPage; i <= endPage; i++)
+                        {
+                            <li class="page-item @(i == currentPage ? "active" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-page="@i" asp-route-search="@Model.Search" asp-route-status="@Model.Status">@i</a>
+                            </li>
+                        }
+
+                        @if (endPage < totalPages)
+                        {
+                            @if (endPage < totalPages - 1)
+                            {
+                                <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                            }
+                            <li class="page-item">
+                                <a class="page-link" asp-action="Index" asp-route-page="@totalPages" asp-route-search="@Model.Search" asp-route-status="@Model.Status">@totalPages</a>
+                            </li>
+                        }
+
+                        <li class="page-item @(currentPage >= totalPages ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-page="@(currentPage + 1)" asp-route-search="@Model.Search" asp-route-status="@Model.Status" aria-label="Trang sau">&raquo;</a>
+                        </li>
+                    </ul>
+                </div>
+            }
+        }
+    </div>
+</div>

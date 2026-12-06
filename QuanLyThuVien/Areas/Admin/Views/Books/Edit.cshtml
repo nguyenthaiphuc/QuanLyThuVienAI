@@ -1,0 +1,121 @@
+@model QuanLyThuVien.Models.ViewModels.AdminBookFormViewModel
+@{
+    ViewData["Title"] = "Chỉnh sửa sách: " + Model.Title;
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+                    <div>
+                        <h3 class="fw-bold text-dark mb-1">Biên mục &amp; Chỉnh sửa sách</h3>
+                        @{
+                            var (statusClass, statusText) = Model.Status switch
+                            {
+                                QuanLyThuVien.Models.BookStatus.Published => ("badge-published", "Đang công bố"),
+                                QuanLyThuVien.Models.BookStatus.Draft => ("badge-draft", "Bản nháp"),
+                                _ => ("badge-hidden", "Đã ẩn")
+                            };
+                        }
+                        <span class="lib-badge @statusClass">@statusText</span>
+                    </div>
+                    <div class="d-flex gap-2 flex-shrink-0">
+                        <a asp-action="PreviewPdf" asp-route-id="@Model.Id" target="_blank" class="btn btn-outline-info btn-sm text-nowrap">Xem PDF</a>
+                        <a asp-action="Index" class="btn btn-outline-secondary btn-sm text-nowrap">Quay lại danh sách</a>
+                    </div>
+                </div>
+
+                <form asp-action="Edit" method="post" enctype="multipart/form-data">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" asp-for="Id" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    <partial name="_BookFormFields" model="Model" />
+
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-4">
+                        <a asp-action="Index" class="btn btn-outline-secondary">Hủy bỏ</a>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button type="submit" name="PublishNow" value="false" class="btn btn-primary px-4">Lưu cập nhật</button>
+                            @if (Model.Status != QuanLyThuVien.Models.BookStatus.Published)
+                            {
+                                <button type="submit" name="PublishNow" value="true" class="btn btn-success px-4">Lưu &amp; Công bố</button>
+                            }
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mt-4">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold text-dark mb-0">Quản lý đánh giá của bạn đọc (@Model.Reviews.Count)</h5>
+                    <span class="text-muted small">Kiểm duyệt nội dung nhận xét thuộc tài liệu này</span>
+                </div>
+
+                @if (!Model.Reviews.Any())
+                {
+                    <p class="text-muted small mb-0">Chưa có đánh giá nào cho tài liệu này.</p>
+                }
+                else
+                {
+                    <div class="divide-y">
+                        @foreach (var review in Model.Reviews)
+                        {
+                            <div class="border-top py-3 d-flex justify-content-between align-items-start gap-3">
+                                <div class="min-w-0">
+                                    <div class="fw-semibold text-dark">
+                                        @review.ReviewerName
+                                        @if (!string.IsNullOrEmpty(review.ReviewerEmail))
+                                        {
+                                            <span class="text-muted fw-normal small">(@review.ReviewerEmail)</span>
+                                        }
+                                    </div>
+                                    <div class="small my-1">
+                                        <span class="badge bg-primary-subtle text-primary-emphasis">@review.Rating/5 sao</span>
+                                        <span class="text-muted ms-2">
+                                            @review.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                            @if (review.UpdatedAt != null)
+                                            {
+                                                <em>(Đã sửa)</em>
+                                            }
+                                        </span>
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(review.Comment))
+                                    {
+                                        <p class="text-secondary small mb-0 mt-1" style="white-space: pre-line;">@review.Comment.Trim()</p>
+                                    }
+                                </div>
+                                <form asp-action="DeleteReview" method="post" class="flex-shrink-0" onsubmit="return confirm('Bạn có chắc muốn xóa nhận xét này?');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="reviewId" value="@review.Id" />
+                                    <input type="hidden" name="bookId" value="@Model.Id" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm text-nowrap">Xóa</button>
+                                </form>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/admin-cataloging.js" asp-append-version="true"></script>
+    <script>
+        LibraryCataloging.initCatalogingWorkspace({
+            categories: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AvailableCategories.Select(c => new { id = c.Id, name = c.Name }))),
+            selectedCategoryIds: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SelectedCategoryIds)),
+            authors: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AvailableAuthors.Select(a => new { id = a.Id, name = a.Name }))),
+            selectedAuthorIds: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SelectedAuthorIds)),
+            bindFileGuards: true,
+            urls: {
+                saveCategory: '@Url.Action("SaveCategory", "Books", new { area = "Admin" })',
+                saveAuthor: '@Url.Action("SaveAuthor", "Books", new { area = "Admin" })'
+            }
+        });
+    </script>
+}

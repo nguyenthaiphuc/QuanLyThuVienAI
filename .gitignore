@@ -1,0 +1,41 @@
+## Build & Compiled Artifacts
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+.review-build/
+
+## Visual Studio & IDE Caches
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vscode/
+
+## Local Secrets, Keys & Runtime State
+**/appsettings.Development.json
+**/appsettings.*.local.json
+QuanLyThuVien/Storage/keys/
+QuanLyThuVien/Storage/chatbot_state.json
+QuanLyThuVien/Storage/requests/*.pdf
+
+## Temporary & Test Outputs
+test_*.pdf
+tests/benchmark-rag-results.json
+*.docx
+*.tmp
+*.bak
+*.swp
+
+## OS Generated Files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+
+## Explicitly preserve OCR data and open sample PDFs
+!QuanLyThuVien/Storage/tessdata/
+!QuanLyThuVien/Storage/tessdata/*.traineddata
+!QuanLyThuVien/Storage/books/
+!QuanLyThuVien/Storage/books/*.pdf

@@ -1,0 +1,173 @@
+@model QuanLyThuVien.Models.ViewModels.PersonalBookshelfViewModel
+@using QuanLyThuVien.Models
+@using QuanLyThuVien.Models.ViewModels
+@{
+    ViewData["Title"] = "Tủ sách cá nhân";
+}
+
+<div class="py-2">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <div>
+            <h3 class="fw-bold text-dark mb-1">Tủ Sách Cá Nhân</h3>
+            <p class="text-muted small mb-0">Theo dõi tiến độ đọc dở, tài liệu yêu thích và tình trạng đề xuất đóng góp của bạn</p>
+        </div>
+        <div class="d-flex gap-2 flex-shrink-0">
+            <a asp-controller="BookRequests" asp-action="Create" class="btn btn-primary btn-sm text-nowrap">+ Đề xuất tài liệu</a>
+            <a asp-controller="Books" asp-action="Index" class="btn btn-outline-secondary btn-sm text-nowrap">Khám phá kho sách</a>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs bookshelf-tabs mb-4 flex-nowrap overflow-x-auto" id="bookshelfTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(Model.ActiveTab == "reading" ? "active fw-semibold" : "")"
+                    id="tab-reading"
+                    data-bs-toggle="tab"
+                    data-bs-target="#pane-reading"
+                    type="button"
+                    role="tab">
+                Đang đọc dở <span class="badge bg-light text-secondary border ms-1">@Model.ReadingHistories.Count</span>
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(Model.ActiveTab == "favorites" ? "active fw-semibold" : "")"
+                    id="tab-favorites"
+                    data-bs-toggle="tab"
+                    data-bs-target="#pane-favorites"
+                    type="button"
+                    role="tab">
+                Đã lưu yêu thích <span class="badge bg-light text-secondary border ms-1" id="shelf-fav-count">@Model.Favorites.Count</span>
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(Model.ActiveTab == "requests" ? "active fw-semibold" : "")"
+                    id="tab-requests"
+                    data-bs-toggle="tab"
+                    data-bs-target="#pane-requests"
+                    type="button"
+                    role="tab">
+                Đề xuất của tôi <span class="badge bg-light text-secondary border ms-1">@Model.BookRequests.Count</span>
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- Tab Đang đọc -->
+        <div class="tab-pane fade @(Model.ActiveTab == "reading" ? "show active" : "")" id="pane-reading" role="tabpanel">
+            @if (!Model.ReadingHistories.Any())
+            {
+                <div class="empty-state">
+                    <div class="empty-state-title">Bạn chưa mở đọc tài liệu nào</div>
+                    <div class="empty-state-desc">Khi bạn mở đọc bất kỳ cuốn sách nào trên hệ thống, vị trí trang sách sẽ tự động được lưu tại đây.</div>
+                    <a asp-controller="Books" asp-action="Index" class="btn btn-primary btn-sm">Khám phá kho sách</a>
+                </div>
+            }
+            else
+            {
+                <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
+                    @foreach (var item in Model.ReadingHistories)
+                    {
+                        <div class="col">
+                            <partial name="_BookCard" model="new BookCardViewModel {
+                                Book = item.Book,
+                                Mode = BookCardMode.ReadingProgress,
+                                LastPage = item.LastPage,
+                                LastReadAt = item.LastReadAt
+                            }" />
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- Tab Yêu thích -->
+        <div class="tab-pane fade @(Model.ActiveTab == "favorites" ? "show active" : "")" id="pane-favorites" role="tabpanel">
+            <div id="favorites-pane-body">
+                @if (!Model.Favorites.Any())
+                {
+                    <div class="empty-state">
+                        <div class="empty-state-title">Danh sách yêu thích đang trống</div>
+                        <div class="empty-state-desc">Hãy duyệt qua kho sách và nhấn "Lưu vào yêu thích" để đánh dấu các tài liệu quan trọng.</div>
+                        <a asp-controller="Books" asp-action="Index" class="btn btn-primary btn-sm">Khám phá kho sách</a>
+                    </div>
+                }
+                else
+                {
+                    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4" id="favorites-grid">
+                        @foreach (var fav in Model.Favorites)
+                        {
+                            <div class="col">
+                                <partial name="_BookCard" model="new BookCardViewModel {
+                                    Book = fav.Book,
+                                    Mode = BookCardMode.Favorite
+                                }" />
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Tab Đề xuất của tôi -->
+        <div class="tab-pane fade @(Model.ActiveTab == "requests" ? "show active" : "")" id="pane-requests" role="tabpanel">
+            @if (!Model.BookRequests.Any())
+            {
+                <div class="empty-state">
+                    <div class="empty-state-title">Bạn chưa gửi đề xuất tài liệu nào</div>
+                    <div class="empty-state-desc">Đóng góp tài liệu PDF hữu ích để quản trị viên xét duyệt và chia sẻ cùng cộng đồng.</div>
+                    <a asp-controller="BookRequests" asp-action="Create" class="btn btn-primary btn-sm">+ Đề xuất sách mới</a>
+                </div>
+            }
+            else
+            {
+                <div class="card border shadow-xs rounded-3 overflow-hidden bg-white">
+                    <div class="table-responsive">
+                        <table class="lib-table">
+                            <thead>
+                                <tr>
+                                    <th>Tiêu đề tài liệu</th>
+                                    <th>Tác giả</th>
+                                    <th>Ngày gửi</th>
+                                    <th>Trạng thái</th>
+                                    <th>Phản hồi của quản trị viên</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var req in Model.BookRequests)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="fw-semibold text-dark">@req.Title</div>
+                                            @if (req.CreatedBookId.HasValue && req.CreatedBook?.Status == BookStatus.Published)
+                                            {
+                                                <a asp-controller="Books" asp-action="Details" asp-route-id="@req.CreatedBookId" class="small text-decoration-none">
+                                                    Xem sách đã xuất bản &rarr;
+                                                </a>
+                                            }
+                                        </td>
+                                        <td class="small">@(string.IsNullOrEmpty(req.AuthorName) ? "Chưa rõ" : req.AuthorName)</td>
+                                        <td class="small text-muted">@req.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                                        <td>
+                                            @if (req.Status == RequestStatus.Pending)
+                                            {
+                                                <span class="lib-badge badge-pending">Chờ duyệt</span>
+                                            }
+                                            else if (req.Status == RequestStatus.Approved)
+                                            {
+                                                <span class="lib-badge badge-published">Đã duyệt</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="lib-badge badge-failed">Từ chối</span>
+                                            }
+                                        </td>
+                                        <td class="small text-muted">@(string.IsNullOrWhiteSpace(req.AdminNote) ? "—" : req.AdminNote)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>

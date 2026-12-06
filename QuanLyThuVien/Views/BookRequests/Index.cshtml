@@ -1,0 +1,94 @@
+@model List<QuanLyThuVien.Models.BookRequest>
+@{
+    ViewData["Title"] = "Đề xuất tài liệu của tôi";
+}
+
+<div class="py-2">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h3 class="fw-bold text-dark mb-1">Đề Xuất Tài Liệu Của Tôi</h3>
+            <p class="text-muted small mb-0">Theo dõi trạng thái xét duyệt các tài liệu bạn đã đóng góp cho thư viện</p>
+        </div>
+        <a asp-action="Create" class="btn btn-primary btn-sm">Gửi đề xuất mới</a>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <div class="empty-state">
+            <div class="empty-state-title">Bạn chưa gửi đề xuất tài liệu nào</div>
+            <div class="empty-state-desc">Nếu bạn có giáo trình, tài liệu học tập hoặc sách định dạng PDF muốn chia sẻ, hãy gửi để ban quản trị kiểm duyệt.</div>
+            <a asp-action="Create" class="btn btn-outline-primary btn-sm">Gửi đề xuất đầu tiên</a>
+        </div>
+    }
+    else
+    {
+        <div class="card border shadow-xs rounded-3 overflow-hidden bg-white">
+            <div class="table-responsive">
+                <table class="lib-table">
+                    <thead>
+                        <tr>
+                            <th>Tên tài liệu</th>
+                            <th>Tác giả</th>
+                            <th>Tệp PDF</th>
+                            <th>Thời gian gửi</th>
+                            <th>Trạng thái</th>
+                            <th>Phản hồi kiểm duyệt</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var req in Model)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold text-dark">@req.Title</div>
+                                    @if (req.CreatedBookId.HasValue)
+                                    {
+                                        @if (req.CreatedBook != null && req.CreatedBook.Status == QuanLyThuVien.Models.BookStatus.Published)
+                                        {
+                                            <div class="mt-1">
+                                                <a asp-controller="Books" asp-action="Details" asp-route-id="@req.CreatedBookId.Value" class="text-primary text-decoration-none small">
+                                                    Xem tài liệu đã xuất bản &rarr;
+                                                </a>
+                                            </div>
+                                        }
+                                        else if (req.CreatedBook != null && req.CreatedBook.Status == QuanLyThuVien.Models.BookStatus.Draft)
+                                        {
+                                            <div class="mt-1">
+                                                <a asp-controller="Books" asp-action="Details" asp-route-id="@req.CreatedBookId.Value" class="text-secondary text-decoration-none small" title="Xem trước bản nháp tài liệu bạn đã đóng góp">
+                                                    <span class="badge bg-warning-subtle text-warning-emphasis border">Đang biên mục</span> Xem trước &rarr;
+                                                </a>
+                                            </div>
+                                        }
+                                    }
+                                </td>
+                                <td class="small">@(string.IsNullOrEmpty(req.AuthorName) ? "Chưa rõ" : req.AuthorName)</td>
+                                <td class="small">
+                                    <div class="text-truncate" style="max-width: 180px;">@req.OriginalFileName</div>
+                                    <span class="badge bg-light text-secondary border">@((req.PdfSize / 1024.0 / 1024.0).ToString("0.##")) MB</span>
+                                </td>
+                                <td class="small text-muted">@req.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>
+                                    @if (req.Status == QuanLyThuVien.Models.RequestStatus.Pending)
+                                    {
+                                        <span class="lib-badge badge-pending">Chờ duyệt</span>
+                                    }
+                                    else if (req.Status == QuanLyThuVien.Models.RequestStatus.Approved)
+                                    {
+                                        <span class="lib-badge badge-published">Đã duyệt</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="lib-badge badge-failed">Từ chối</span>
+                                    }
+                                </td>
+                                <td class="small text-muted">
+                                    @(string.IsNullOrEmpty(req.AdminNote) ? "—" : req.AdminNote)
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>

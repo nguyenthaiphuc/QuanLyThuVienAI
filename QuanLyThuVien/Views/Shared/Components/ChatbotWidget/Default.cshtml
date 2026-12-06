@@ -1,0 +1,121 @@
+@model QuanLyThuVien.Models.ViewModels.ChatbotWidgetViewModel
+@{
+    bool isChatEnabled = Model.IsEnabled;
+}
+
+<link rel="stylesheet" href="~/css/chatbot.css" asp-append-version="true" />
+
+<div id="library-chat-wrapper">
+    <!-- Nút bong bóng chat nổi -->
+    <button id="chatbot-toggle-btn" class="chat-bubble-btn" title="Hỏi trợ lý thư viện" aria-label="Mở cửa sổ Chatbot">
+        <span id="chat-icon-open">
+            <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z"/></svg>
+        </span>
+        <span id="chat-icon-close" style="display: none; font-size: 20px; font-weight: 700;">&times;</span>
+    </button>
+
+    <!-- Cửa sổ trò chuyện -->
+    <div id="chat-panel" class="chat-window">
+        <div id="chat-resize-handle" class="chat-resize-handle" role="separator" aria-label="Kéo để thay đổi kích thước khung trò chuyện" tabindex="0"></div>
+
+        <!-- Header -->
+        <div class="chat-header">
+            <div class="chat-header-title">
+                <div class="chat-avatar">AI</div>
+                <div>
+                    <div class="chat-header-title-text">Trợ Lý Thư Viện</div>
+                    <div class="chat-status-row">
+                        <span id="chat-status-dot" style="display:inline-block; width:6px; height:6px; background:@(isChatEnabled ? "#4ade80" : "#f59e0b"); border-radius:50%;"></span>
+                        <span id="chat-status-text" class="@(isChatEnabled ? "" : "text-warning fw-semibold")">@(isChatEnabled ? "Trực tuyến • Tra cứu ngữ nghĩa" : "Tạm bảo trì")</span>
+                    </div>
+                </div>
+            </div>
+            <div class="chat-header-actions">
+                <button id="btn-chat-reset" class="chat-header-btn" title="Làm mới cuộc trò chuyện">Làm mới</button>
+                <button id="btn-chat-close" class="chat-header-btn" title="Đóng">&times;</button>
+            </div>
+        </div>
+
+        <!-- Vùng tin nhắn -->
+        <div id="chat-messages" class="chat-messages">
+            <div id="chat-maintenance-alert" class="chat-maintenance-alert @(isChatEnabled ? "" : "active")" style="@(isChatEnabled ? "display: none;" : "display: block;")">
+                <div class="chat-maintenance-title">⚠️ Hệ thống đang bảo trì</div>
+                <span id="chat-maintenance-text">@Model.MaintenanceMessage</span>
+            </div>
+
+            <div class="msg-row bot">
+                <div class="msg-bubble">
+                    Xin chào bạn đọc. Tôi là hệ thống hỗ trợ tra cứu tự động của Thư Viện Điện Tử.<br><br>
+                    Bạn có thể yêu cầu:
+                    <ul class="chat-intro-list">
+                        <li>Tìm kiếm và gợi ý tài liệu theo chủ đề.</li>
+                        <li>Trích dẫn nội dung và số trang cụ thể từ các tệp PDF.</li>
+                        <li>Giải đáp quy định đọc và tải tài liệu.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Typing indicator -->
+            <div id="typing-indicator" class="typing-indicator">
+                <span></span><span></span><span></span>
+            </div>
+        </div>
+
+        <!-- Menu câu hỏi gợi ý (Single Source of Truth từ ChatbotQuickReplies) -->
+        <div id="quick-menu-drawer" class="quick-menu-drawer">
+            <div class="drawer-header">
+                <h6>Gợi ý câu hỏi</h6>
+                <button id="btn-close-drawer" class="chat-drawer-close" type="button" aria-label="Đóng gợi ý">&times;</button>
+            </div>
+
+            @foreach (var group in Model.QuickReplyGroups)
+            {
+                <div class="drawer-group-title">@group.Group</div>
+                @foreach (var item in group.Items)
+                {
+                    <button class="drawer-item-btn" data-query="@item.Prompt">
+                        <span>@item.Label</span>
+                        <span class="arrow-icon">&rarr;</span>
+                    </button>
+                }
+            }
+        </div>
+
+        <!-- Thanh trạng thái ghi âm Speech-to-Text -->
+        <div id="chat-voice-bar" class="chat-voice-bar" hidden>
+            <div class="chat-voice-status-group">
+                <span class="chat-voice-dot" aria-hidden="true"></span>
+                <span id="chat-voice-status" class="chat-voice-status">Đang ghi âm 00:00...</span>
+            </div>
+            <div class="chat-voice-controls">
+                <button id="btn-voice-stop" type="button" class="voice-done-btn" title="Dừng và chép thành văn bản">Xong</button>
+                <button id="btn-voice-cancel" type="button" class="voice-cancel-btn" aria-label="Hủy ghi âm">&times;</button>
+            </div>
+        </div>
+
+        <!-- Footer / Input -->
+        <div class="chat-footer">
+            <button id="btn-quick-menu-toggle" class="btn-quick-toggle" type="button" title="Danh mục câu hỏi gợi ý" @(isChatEnabled ? "" : "disabled")>
+                <span>Gợi ý</span>
+            </button>
+            <textarea id="chat-input" class="chat-input" rows="1"
+                      placeholder="@(isChatEnabled ? "Hỏi về sách hoặc nhấn micro..." : "Hệ thống đang tạm bảo trì...")"
+                      autocomplete="off" @(isChatEnabled ? "" : "disabled")></textarea>
+            <button id="btn-chat-voice" class="chat-voice-btn" type="button" title="Nhập bằng giọng nói (STT)" aria-label="Nhập bằng giọng nói" aria-pressed="false" hidden @(isChatEnabled ? "" : "disabled")>
+                <svg class="icon-mic" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5-3c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+                </svg>
+                <svg class="icon-stop" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <rect x="6" y="6" width="12" height="12" rx="2"/>
+                </svg>
+            </button>
+            <button id="btn-chat-send" class="chat-send-btn" type="button" title="Gửi" aria-label="Gửi" @(isChatEnabled ? "" : "disabled")>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script src="~/js/chatbot.js" asp-append-version="true"></script>

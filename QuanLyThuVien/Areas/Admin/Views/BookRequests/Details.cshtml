@@ -1,0 +1,164 @@
+@model QuanLyThuVien.Models.ViewModels.AdminBookRequestDetailsViewModel
+@using QuanLyThuVien.Models.ViewModels
+@{
+    var req = Model.Request;
+    var needsQuickAuthor = !Model.PreselectedAuthorIds.Any() && !string.IsNullOrWhiteSpace(req.AuthorName);
+    ViewData["Title"] = "Xét duyệt đề xuất: " + req.Title;
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+                    <div>
+                        <h3 class="fw-bold mb-1">Xét duyệt &amp; Biên mục đề xuất sách</h3>
+                        @{
+                            var (reqStatusClass, reqStatusText) = req.Status switch
+                            {
+                                QuanLyThuVien.Models.RequestStatus.Pending => ("badge-pending", "Chờ duyệt"),
+                                QuanLyThuVien.Models.RequestStatus.Approved => ("badge-published", "Đã duyệt"),
+                                _ => ("badge-failed", "Từ chối")
+                            };
+                        }
+                        <span class="lib-badge @reqStatusClass">@reqStatusText</span>
+                    </div>
+                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm text-nowrap flex-shrink-0">Quay lại danh sách</a>
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label text-muted small mb-0">Tên sách đề xuất</label>
+                        <div class="fs-5 fw-bold text-dark">@req.Title</div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label text-muted small mb-0">Tác giả bạn đọc khai báo</label>
+                        <div class="fs-5 text-dark">@(string.IsNullOrEmpty(req.AuthorName) ? "Chưa rõ" : req.AuthorName)</div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label text-muted small mb-0">Người gửi đề xuất</label>
+                        <div><strong>@(req.User?.FullName)</strong> (@(req.User?.Email))</div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label text-muted small mb-0">Thời gian gửi</label>
+                        <div>@req.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</div>
+                    </div>
+
+                    <div class="col-md-12">
+                        <label class="form-label text-muted small mb-0">Ghi chú của người gửi</label>
+                        <div class="p-3 bg-light rounded text-secondary" style="white-space: pre-line;">@(string.IsNullOrWhiteSpace(req.Note) ? "Không có ghi chú." : req.Note.Trim())</div>
+                    </div>
+
+                    <div class="col-md-12">
+                        <label class="form-label text-muted small mb-0">Tệp PDF đính kèm</label>
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 p-3 border rounded bg-light">
+                            <div class="text-break">
+                                <span class="fw-bold text-primary">📄 @req.OriginalFileName</span>
+                                <span class="badge bg-secondary ms-2">@((req.PdfSize / 1024.0 / 1024.0).ToString("0.##")) MB</span>
+                            </div>
+                            <a asp-action="PreviewPdf" asp-route-id="@req.Id" target="_blank" class="btn btn-primary btn-sm text-nowrap flex-shrink-0">
+                                Mở xem trước PDF trong tab mới ↗
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                @if (req.Status == QuanLyThuVien.Models.RequestStatus.Pending)
+                {
+                    <div class="card border-primary bg-primary-subtle p-4">
+                        <h5 class="fw-bold text-primary mb-3">Quyết định xét duyệt &amp; Phân loại biên mục</h5>
+                        <form asp-action="Review" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@req.Id" />
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <partial name="_CatalogTagPicker" model='new CatalogTagPickerViewModel {
+                                        Prefix = "category",
+                                        Label = "Thể loại (nếu duyệt)",
+                                        ManagerButtonText = "Quản lý danh mục",
+                                        TaxonomyTab = "categories",
+                                        SelectId = "SelectedCategoryIds",
+                                        SelectName = "categoryIds",
+                                        SearchPlaceholder = "Tìm thể loại...",
+                                        QuickAddToggleText = "+ Thêm thể loại mới",
+                                        QuickAddPlaceholder = "Nhập tên thể loại mới...",
+                                        UseWhiteSurface = true
+                                    }' />
+                                </div>
+
+                                <div class="col-md-6">
+                                    <partial name="_CatalogTagPicker" model='new CatalogTagPickerViewModel {
+                                        Prefix = "author",
+                                        Label = "Tác giả chuẩn hóa",
+                                        ManagerButtonText = "Quản lý tác giả",
+                                        TaxonomyTab = "authors",
+                                        SelectId = "SelectedAuthorIds",
+                                        SelectName = "authorIds",
+                                        SearchPlaceholder = "Tìm tác giả...",
+                                        QuickAddToggleText = "+ Thêm tác giả mới",
+                                        QuickAddPlaceholder = "Nhập tên tác giả mới...",
+                                        QuickAddInitialValue = !Model.PreselectedAuthorIds.Any() ? req.AuthorName : null,
+                                        QuickAddExpanded = needsQuickAuthor,
+                                        UseWhiteSurface = true
+                                    }' />
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Ghi chú phản hồi cho người gửi</label>
+                                <textarea name="adminNote" class="form-control" rows="3" placeholder="Nhập lý do duyệt hoặc từ chối..."></textarea>
+                            </div>
+
+                            <div class="d-flex gap-2 flex-wrap">
+                                <button type="submit" name="approve" value="true" class="btn btn-success px-4" onclick="return confirm('Duyệt đề xuất này? Hệ thống sẽ tạo sách mới ở trạng thái DRAFT.');">
+                                    ✓ Phê duyệt &amp; Chuyển sang biên mục
+                                </button>
+                                <button type="submit" name="approve" value="false" class="btn btn-danger px-4" onclick="return confirm('Bạn có chắc muốn từ chối đề xuất này?');">
+                                    ✕ Từ chối đề xuất
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                }
+                else
+                {
+                    <div class="alert alert-info">
+                        <h6 class="fw-bold mb-2">Thông tin xử lý</h6>
+                        <div><strong>Người xét duyệt:</strong> @(req.ReviewedBy?.FullName ?? req.ReviewedBy?.Email)</div>
+                        <div><strong>Thời gian duyệt:</strong> @req.ReviewedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</div>
+                        <div><strong>Ghi chú phản hồi:</strong> @(req.AdminNote ?? "—")</div>
+                        @if (req.CreatedBook != null)
+                        {
+                            <div class="mt-2">
+                                <strong>Sách đã tạo:</strong>
+                                <a asp-area="Admin" asp-controller="Books" asp-action="Edit" asp-route-id="@req.CreatedBookId" class="fw-bold">
+                                    #@req.CreatedBookId - @req.CreatedBook.Title
+                                </a>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/admin-cataloging.js" asp-append-version="true"></script>
+    <script>
+        LibraryCataloging.initCatalogingWorkspace({
+            categories: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AvailableCategories.Select(c => new { id = c.Id, name = c.Name }))),
+            selectedCategoryIds: [],
+            authors: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AvailableAuthors.Select(a => new { id = a.Id, name = a.Name }))),
+            selectedAuthorIds: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.PreselectedAuthorIds)),
+            urls: {
+                saveCategory: '@Url.Action("SaveCategory", "Books", new { area = "Admin" })',
+                saveAuthor: '@Url.Action("SaveAuthor", "Books", new { area = "Admin" })'
+            }
+        });
+    </script>
+}

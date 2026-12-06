@@ -1,0 +1,126 @@
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Thư Viện Điện Tử</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header>
+        <nav class="navbar navbar-expand-lg lib-navbar">
+            <div class="container">
+                <a class="lib-brand" asp-area="" asp-controller="Home" asp-action="Index">
+                    <span class="lib-brand-mark">TV</span>
+                    <span>Thư Viện Điện Tử</span>
+                </a>
+                <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-label="Điều hướng">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="mainNavbar">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3 gap-1">
+                        <li class="nav-item">
+                            <a class="nav-link lib-nav-link @(currentController == "Home" ? "active" : "")" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link lib-nav-link @(currentController == "Books" ? "active" : "")" asp-area="" asp-controller="Books" asp-action="Index">Kho sách</a>
+                        </li>
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link lib-nav-link @(currentController == "Bookshelf" || currentController == "Favorites" || currentController == "Reading" ? "active" : "")" asp-area="" asp-controller="Bookshelf" asp-action="Index">Tủ sách của tôi</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link lib-nav-link @(currentController == "BookRequests" ? "active" : "")" asp-area="" asp-controller="BookRequests" asp-action="Index">Đề xuất tài liệu</a>
+                            </li>
+                        }
+                    </ul>
+
+                    <ul class="navbar-nav align-items-lg-center gap-2">
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            @if (User.IsInRole("Admin"))
+                            {
+                                <li class="nav-item">
+                                    <a class="btn btn-outline-secondary btn-sm" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">
+                                        Quản trị
+                                    </a>
+                                </li>
+                            }
+
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle text-dark fw-medium px-2" href="#" id="userMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    @User.Identity.Name
+                                </a>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm border mt-2">
+                                    <li><a class="dropdown-item py-2" asp-area="" asp-controller="Account" asp-action="Profile">Hồ sơ cá nhân</a></li>
+                                    <li><a class="dropdown-item py-2" asp-area="" asp-controller="Account" asp-action="ChangePassword">Đổi mật khẩu</a></li>
+                                    <li><hr class="dropdown-divider my-1"></li>
+                                    <li>
+                                        <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="dropdown-item py-2 text-danger">Đăng xuất</button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item mobile-auth-actions">
+                                <a class="btn btn-outline-primary btn-sm px-3" asp-area="" asp-controller="Account" asp-action="Login">Đăng nhập</a>
+                                <a class="btn btn-primary btn-sm px-3" asp-area="" asp-controller="Account" asp-action="Register">Đăng ký</a>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="py-4">
+        <div class="container">
+            @if (TempData["SuccessMessage"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show shadow-xs border-0" role="alert">
+                    @TempData["SuccessMessage"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            }
+            @if (TempData["ErrorMessage"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show shadow-xs border-0" role="alert">
+                    @TempData["ErrorMessage"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            }
+
+            @RenderBody()
+        </div>
+    </main>
+
+    <footer class="lib-footer mt-auto">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center">
+            <div>
+                &copy; 2026 Thư Viện Điện Tử.
+            </div>
+            <div class="small">
+                Hệ thống thư viện số và tra cứu ngữ nghĩa
+            </div>
+        </div>
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+
+    <!-- Chatbot Widget -->
+    @await Component.InvokeAsync("ChatbotWidget")
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

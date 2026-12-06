@@ -1,0 +1,262 @@
+@model QuanLyThuVien.Models.ViewModels.BookListViewModel
+@using System.Text.Json
+@{
+    var selectedCategoryIds = new HashSet<int>(Model.CategoryIds);
+    if (Model.CategoryId.HasValue && Model.CategoryId.Value > 0)
+    {
+        selectedCategoryIds.Add(Model.CategoryId.Value);
+    }
+
+    var selectedCategories = Model.Categories.Where(c => selectedCategoryIds.Contains(c.Id)).ToList();
+    var selectedAuthors = Model.Authors.Where(a => Model.AuthorIds.Contains(a.Id)).ToList();
+
+    var liveStateJson = JsonSerializer.Serialize(new
+    {
+        categoryCounts = Model.CategoryCounts,
+        authorCounts = Model.AuthorCounts,
+        selectedCategoryIds = selectedCategoryIds.ToArray(),
+        activeFilterCount = Model.ActiveFilterCount,
+        hasActiveFilters = Model.HasActiveFilters,
+        totalItems = Model.TotalItems,
+        currentPage = Model.CurrentPage,
+        viewMode = Model.ViewMode
+    });
+}
+
+<script type="application/json" id="catalogLiveState">@Html.Raw(liveStateJson)</script>
+
+<!-- Active Filter Chips -->
+@if (Model.HasActiveFilters)
+{
+    <div class="active-filters-bar" aria-label="Các bộ lọc đang áp dụng">
+        <span class="active-filters-label">Đang lọc:</span>
+
+        @if (!string.IsNullOrWhiteSpace(Model.Search))
+        {
+            <button type="button" class="active-filter-chip" data-clear-filter="search" title="Xóa từ khóa tìm kiếm">
+                <span>Từ khóa: <strong>“@Model.Search”</strong></span>
+                <span class="active-filter-chip-x" aria-hidden="true">&times;</span>
+            </button>
+        }
+
+        @foreach (var cat in selectedCategories)
+        {
+            <button type="button" class="active-filter-chip" data-clear-filter="category" data-clear-value="@cat.Id" title="Bỏ lọc thể loại @cat.Name">
+                <span>Thể loại: <strong>@cat.Name</strong></span>
+                <span class="active-filter-chip-x" aria-hidden="true">&times;</span>
+            </button>
+        }
+
+        @foreach (var author in selectedAuthors)
+        {
+            <button type="button" class="active-filter-chip" data-clear-filter="author" data-clear-value="@author.Id" title="Bỏ lọc tác giả @author.Name">
+                <span>Tác giả: <strong>@author.Name</strong></span>
+                <span class="active-filter-chip-x" aria-hidden="true">&times;</span>
+            </button>
+        }
+
+        @if (Model.FromYear.HasValue || Model.ToYear.HasValue)
+        {
+            var yearLabel = (Model.FromYear, Model.ToYear) switch
+            {
+                (int from, int to) when from == to => $"Năm {from}",
+                (int from, int to) => $"Năm {from}–{to}",
+                (int from, null) => $"Từ năm {from}",
+                (null, int to) => $"Đến năm {to}",
+                _ => ""
+            };
+            <button type="button" class="active-filter-chip" data-clear-filter="year" title="Xóa lọc năm xuất bản">
+                <span><strong>@yearLabel</strong></span>
+                <span class="active-filter-chip-x" aria-hidden="true">&times;</span>
+            </button>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.Publisher))
+        {
+            <button type="button" class="active-filter-chip" data-clear-filter="publisher" title="Xóa lọc nhà xuất bản">
+                <span>NXB: <strong>@Model.Publisher</strong></span>
+                <span class="active-filter-chip-x" aria-hidden="true">&times;</span>
+            </button>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.Language))
+        {
+            <button type="button" class="active-filter-chip" data-clear-filter="language" title="Xóa lọc ngôn ngữ">
+                <span>Ngôn ngữ: <strong>@Model.Language</strong></span>
+                <span class="active-filter-chip-x" aria-hidden="true">&times;</span>
+            </button>
+        }
+
+        <button type="button" class="active-filter-clear-all" data-clear-filter="all">
+            Xóa tất cả
+        </button>
+    </div>
+}
+
+<!-- Toolbar -->
+<div class="catalog-toolbar">
+    <div class="catalog-result-count d-flex align-items-center gap-2">
+        <span>
+            Tìm thấy <strong>@Model.TotalItems</strong> tài liệu@(string.IsNullOrWhiteSpace(Model.Search) ? "" : $" cho “{Model.Search}”")
+        </span>
+        <span id="catalogLoadingIndicator" class="spinner-border spinner-border-sm text-primary d-none" role="status" aria-label="Đang cập nhật"></span>
+    </div>
+
+    <div class="catalog-actions-group">
+        <div class="d-flex align-items-center gap-2">
+            <label for="sortBySelect" class="small text-muted text-nowrap mb-0">Sắp xếp:</label>
+            <select id="sortBySelect"
+                    name="sortBy"
+                    class="form-select form-select-sm"
+                    style="min-width: 175px;">
+                <option value="relevance" selected="@(Model.SortBy == "relevance" ? "selected" : null)">Mức độ liên quan</option>
+                <option value="newest" selected="@(Model.SortBy == "newest" ? "selected" : null)">Mới nhất</option>
+                <option value="rating" selected="@(Model.SortBy == "rating" ? "selected" : null)">Đánh giá cao nhất</option>
+                <option value="year_desc" selected="@(Model.SortBy == "year_desc" ? "selected" : null)">Năm xuất bản giảm dần</option>
+                <option value="title_asc" selected="@(Model.SortBy == "title_asc" ? "selected" : null)">Tên sách (A - Z)</option>
+            </select>
+        </div>
+
+        <div class="btn-group btn-group-sm" role="group" aria-label="Chế độ hiển thị">
+            <button type="button"
+                    class="btn @(Model.ViewMode != "list" ? "btn-primary" : "btn-outline-secondary")"
+                    id="btnGridView"
+                    aria-pressed="@(Model.ViewMode != "list" ? "true" : "false")"
+                    title="Hiển thị dạng lưới">
+                <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M1 2.5A1.5 1.5 0 0 1 2.5 1h3A1.5 1.5 0 0 1 7 2.5v3A1.5 1.5 0 0 1 5.5 7h-3A1.5 1.5 0 0 1 1 5.5v-3zm8 0A1.5 1.5 0 0 1 10.5 1h3A1.5 1.5 0 0 1 15 2.5v3A1.5 1.5 0 0 1 13.5 7h-3A1.5 1.5 0 0 1 9 5.5v-3zm-8 8A1.5 1.5 0 0 1 2.5 9h3A1.5 1.5 0 0 1 7 10.5v3A1.5 1.5 0 0 1 5.5 15h-3A1.5 1.5 0 0 1 1 13.5v-3zm8 0A1.5 1.5 0 0 1 10.5 9h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 9 13.5v-3z"/>
+                </svg>
+            </button>
+            <button type="button"
+                    class="btn @(Model.ViewMode == "list" ? "btn-primary" : "btn-outline-secondary")"
+                    id="btnListView"
+                    aria-pressed="@(Model.ViewMode == "list" ? "true" : "false")"
+                    title="Hiển thị dạng danh sách">
+                <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                    <path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5zm0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5zm0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5z"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Results -->
+<div class="catalog-results-body">
+    @if (Model.Books.Count == 0)
+    {
+        <div class="empty-state">
+            <div class="empty-state-title">Không tìm thấy tài liệu phù hợp</div>
+            <div class="empty-state-desc">Hãy thử điều chỉnh từ khóa tìm kiếm hoặc bỏ bớt các tiêu chí trong bộ lọc.</div>
+            @if (Model.HasActiveFilters)
+            {
+                <button type="button" class="btn btn-outline-primary btn-sm mt-2" data-clear-filter="all">
+                    Xóa bộ lọc &amp; Xem tất cả
+                </button>
+            }
+        </div>
+    }
+    else
+    {
+        if (Model.ViewMode == "list")
+        {
+            <div class="catalog-list-view">
+                @foreach (var book in Model.Books)
+                {
+                    <partial name="_BookCardHorizontal" model="book" />
+                }
+            </div>
+        }
+        else
+        {
+            <div class="row row-cols-1 row-cols-md-2 g-3 mb-4">
+                @foreach (var book in Model.Books)
+                {
+                    <div class="col">
+                        <partial name="_BookCardHorizontal" model="book" />
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-4 pt-3 border-top">
+            @if (Model.TotalPages > 1)
+            {
+                var startPage = Math.Max(1, Model.CurrentPage - 2);
+                var endPage = Math.Min(Model.TotalPages, Model.CurrentPage + 2);
+
+                <nav aria-label="Phân trang">
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(Model.CurrentPage <= 1 ? "disabled" : "")">
+                            <button type="submit"
+                                    name="page"
+                                    value="@(Model.CurrentPage - 1)"
+                                    data-page="@(Model.CurrentPage - 1)"
+                                    class="page-link"
+                                    disabled="@(Model.CurrentPage <= 1 ? "disabled" : null)"
+                                    aria-label="Trang trước">
+                                &laquo;
+                            </button>
+                        </li>
+
+                        @if (startPage > 1)
+                        {
+                            <li class="page-item">
+                                <button type="submit" name="page" value="1" data-page="1" class="page-link">1</button>
+                            </li>
+                            @if (startPage > 2)
+                            {
+                                <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                            }
+                        }
+
+                        @for (int i = startPage; i <= endPage; i++)
+                        {
+                            <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                                <button type="submit" name="page" value="@i" data-page="@i" class="page-link">@i</button>
+                            </li>
+                        }
+
+                        @if (endPage < Model.TotalPages)
+                        {
+                            @if (endPage < Model.TotalPages - 1)
+                            {
+                                <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                            }
+                            <li class="page-item">
+                                <button type="submit" name="page" value="@Model.TotalPages" data-page="@Model.TotalPages" class="page-link">@Model.TotalPages</button>
+                            </li>
+                        }
+
+                        <li class="page-item @(Model.CurrentPage >= Model.TotalPages ? "disabled" : "")">
+                            <button type="submit"
+                                    name="page"
+                                    value="@(Model.CurrentPage + 1)"
+                                    data-page="@(Model.CurrentPage + 1)"
+                                    class="page-link"
+                                    disabled="@(Model.CurrentPage >= Model.TotalPages ? "disabled" : null)"
+                                    aria-label="Trang sau">
+                                &raquo;
+                            </button>
+                        </li>
+                    </ul>
+                </nav>
+            }
+            else
+            {
+                <div></div>
+            }
+
+            <div class="d-flex align-items-center gap-2 small text-muted">
+                <span>Hiển thị</span>
+                <select id="pageSizeSelect"
+                        name="pageSize"
+                        class="form-select form-select-sm d-inline-block w-auto">
+                    <option value="6" selected="@(Model.PageSize == 6 ? "selected" : null)">6</option>
+                    <option value="12" selected="@(Model.PageSize == 12 ? "selected" : null)">12</option>
+                    <option value="24" selected="@(Model.PageSize == 24 ? "selected" : null)">24</option>
+                </select>
+                <span>/ @Model.TotalItems kết quả</span>
+            </div>
+        </div>
+    }
+</div>

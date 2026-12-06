@@ -1,0 +1,134 @@
+@model QuanLyThuVien.Models.ViewModels.AdminBookFormViewModel
+@using QuanLyThuVien.Models.ViewModels
+@{
+    var isEdit = Model.Id > 0;
+}
+
+<div class="row g-3">
+    <div class="col-md-12">
+        <label asp-for="Title" class="form-label fw-semibold">Tiêu đề sách <span class="text-danger">*</span></label>
+        <input asp-for="Title" class="form-control form-control-lg" placeholder="Nhập tiêu đề cuốn sách" />
+        <span asp-validation-for="Title" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-6">
+        <partial name="_CatalogTagPicker" model='new CatalogTagPickerViewModel {
+            Prefix = "category",
+            Label = "Thể loại",
+            RequiredMarker = true,
+            ManagerButtonText = "Quản lý danh mục",
+            TaxonomyTab = "categories",
+            SelectId = "SelectedCategoryIds",
+            SelectName = "SelectedCategoryIds",
+            ValidationKey = "SelectedCategoryIds",
+            SearchPlaceholder = "Tìm thể loại...",
+            QuickAddToggleText = "+ Thêm thể loại mới",
+            QuickAddPlaceholder = "Nhập tên thể loại mới..."
+        }' />
+    </div>
+
+    <div class="col-md-6">
+        <partial name="_CatalogTagPicker" model='new CatalogTagPickerViewModel {
+            Prefix = "author",
+            Label = "Tác giả",
+            RequiredMarker = true,
+            ManagerButtonText = "Quản lý tác giả",
+            TaxonomyTab = "authors",
+            SelectId = "SelectedAuthorIds",
+            SelectName = "SelectedAuthorIds",
+            ValidationKey = "SelectedAuthorIds",
+            SearchPlaceholder = "Tìm tác giả...",
+            QuickAddToggleText = "+ Thêm tác giả mới",
+            QuickAddPlaceholder = "Nhập tên tác giả mới..."
+        }' />
+    </div>
+
+    <div class="col-md-6">
+        <label asp-for="Publisher" class="form-label">Nhà xuất bản</label>
+        <input asp-for="Publisher" class="form-control" maxlength="150" placeholder="Ví dụ: NXB Trẻ, NXB Thông tin & Truyền thông" />
+        <span asp-validation-for="Publisher" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-2">
+        <label asp-for="PublicationYear" class="form-label">Năm xuất bản</label>
+        <input asp-for="PublicationYear" type="number" min="1000" max="2100" class="form-control" placeholder="2024" />
+        <span asp-validation-for="PublicationYear" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-2">
+        <label asp-for="Language" class="form-label">Ngôn ngữ</label>
+        <input asp-for="Language" class="form-control" maxlength="50" placeholder="Tiếng Việt" />
+        <span asp-validation-for="Language" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-2">
+        <label asp-for="ISBN" class="form-label">Mã ISBN</label>
+        <input asp-for="ISBN" class="form-control" maxlength="50" placeholder="978-..." />
+        <span asp-validation-for="ISBN" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-12">
+        <label asp-for="Description" class="form-label">Mô tả tóm tắt nội dung</label>
+        <textarea asp-for="Description" class="form-control" rows="4" maxlength="4000" placeholder="Giới thiệu về nội dung, mục lục, đối tượng độc giả..."></textarea>
+        <span asp-validation-for="Description" class="text-danger small"></span>
+    </div>
+
+    <div class="col-md-6">
+        <label asp-for="PdfFile" class="form-label">
+            @(isEdit ? "Thay thế tệp PDF (Bỏ trống nếu giữ nguyên)" : "Tệp tài liệu PDF (Tối đa 50 MB)")
+            @if (!isEdit)
+            {
+                <span class="text-danger">*</span>
+            }
+        </label>
+        <input asp-for="PdfFile" type="file" class="form-control" accept=".pdf,application/pdf" />
+        <span asp-validation-for="PdfFile" class="text-danger small"></span>
+        <div class="form-text">
+            @if (isEdit)
+            {
+                <span>Tệp hiện tại: <code>@Model.ExistingPdfPath</code></span>
+            }
+            else
+            {
+                <span>Bắt buộc định dạng .pdf, chữ ký %PDF-, tối đa 50 MB.</span>
+            }
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <label asp-for="CoverImage" class="form-label">@(isEdit ? "Thay thế ảnh bìa (Bỏ trống nếu giữ nguyên)" : "Ảnh bìa sách (Tùy chọn)")</label>
+        <input asp-for="CoverImage" type="file" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
+        @if (isEdit && !string.IsNullOrEmpty(Model.ExistingCoverPath))
+        {
+            <div class="mt-2">
+                <img src="@Model.ExistingCoverPath" style="height: 60px;" class="rounded border" alt="Bìa hiện tại" />
+            </div>
+        }
+        else if (!isEdit)
+        {
+            <div class="form-text">Định dạng JPG, PNG, WEBP (tối đa 5 MB).</div>
+        }
+    </div>
+
+    <div class="col-md-12">
+        <div class="card bg-light border p-3">
+            <h6 class="fw-bold mb-2">Quyền và bản quyền tài liệu</h6>
+            <div class="mb-3">
+                <label asp-for="RightsSource" class="form-label">Cơ sở / Nguồn quyền cung cấp tài liệu</label>
+                <input asp-for="RightsSource" class="form-control" placeholder="Ví dụ: Giấy phép CC BY, tài liệu công cộng (Public Domain), tác giả cho phép..." />
+            </div>
+            <div class="form-check mb-2">
+                <input asp-for="ConfirmRights" class="form-check-input" />
+                <label asp-for="ConfirmRights" class="form-check-label fw-bold">
+                    Tôi xác nhận tài liệu này đủ cơ sở pháp lý / quyền phân phối để được công bố trong thư viện.
+                </label>
+            </div>
+            <div class="form-check">
+                <input asp-for="AllowDownload" class="form-check-input" />
+                <label asp-for="AllowDownload" class="form-check-label">
+                    Cho phép tải tệp PDF gốc về thiết bị (bỏ chọn nếu chỉ cho phép đọc trực tuyến).
+                </label>
+            </div>
+        </div>
+    </div>
+</div>
